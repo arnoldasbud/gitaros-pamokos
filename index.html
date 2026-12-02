@@ -1090,7 +1090,7 @@ function earTrainClick(t){
 }
 
 /* ---------- akordų keitimai su kokybės vertinimu ---------- */
-const CHORD_PCS={Em:[4,7,11],Am:[9,0,4],C:[0,4,7],G:[7,11,2],D:[2,6,9],F:[5,9,0],Bm:[11,2,6],Fb:[5,9,0],A:[9,1,4],E:[4,8,11],Dm:[2,5,9],B:[11,3,6],Cm:[0,3,7],E7:[4,8,11,2],"F#m":[6,9,1]};
+const CHORD_PCS={Em:[4,7,11],Am:[9,0,4],C:[0,4,7],G:[7,11,2],D:[2,6,9],F:[5,9,0],Bm:[11,2,6],Fb:[5,9,0],A:[9,1,4],E:[4,8,11],Dm:[2,5,9],B:[11,3,6],Cm:[0,3,7],E7:[4,8,11,2],"F#m":[6,9,1],"F#":[6,10,1]};
 const STRICT={lenient:[0.42,0.12,0.32],normal:[0.5,0.18,0.4],strict:[0.6,0.25,0.48]};
 const STRICT_T={lenient:"Atlaidus",normal:"Vidutinis",strict:"Griežtas"};
 const CH2={active:false,ex:null,pair:null,expect:1,cur:0,changes:0,clean:0,strums:[],t0:0,floor:[],lastOn:0,pendingAt:0,manual:false,last:null,missing:{}};
@@ -1544,7 +1544,7 @@ function weakHtml(m){
 /* grifas: silpniausios vietos */
 function weakCells(){const c=trCfg();const st=trCells();return Object.entries(st).filter(([k,r])=>r.n||r.err).map(([k,r])=>{const [s,fr]=k.split(":").map(Number);const m=STR_MIDI[s]+fr;return {s,fr,m,n:NOTES[m%12],score:(r.n?r.sum/r.n:6)+r.err*2/Math.max(1,r.n)};}).filter(x=>x.fr<=12&&(x.score>3)).sort((a,b)=>b.score-a.score).slice(0,8);}
 /* akordo patikra po stygą */
-const VOICING={Em:[40,47,52,55,59,64],Am:[null,45,52,57,60,64],C:[null,48,52,55,60,64],G:[43,47,50,55,59,67],D:[null,null,50,57,62,66],F:[null,null,53,57,60,65],Bm:[null,47,54,59,62,66],Fb:[41,48,53,57,60,65],A:[null,45,52,57,61,64],E:[40,47,52,56,59,64],Dm:[null,null,50,57,62,65],B:[null,47,54,59,63,66],Cm:[null,48,55,60,63,67],E7:[40,47,50,56,59,64],"F#m":[42,49,54,57,61,66]};
+const VOICING={Em:[40,47,52,55,59,64],Am:[null,45,52,57,60,64],C:[null,48,52,55,60,64],G:[43,47,50,55,59,67],D:[null,null,50,57,62,66],F:[null,null,53,57,60,65],Bm:[null,47,54,59,62,66],Fb:[41,48,53,57,60,65],A:[null,45,52,57,61,64],E:[40,47,52,56,59,64],Dm:[null,null,50,57,62,65],B:[null,47,54,59,63,66],Cm:[null,48,55,60,63,67],E7:[40,47,50,56,59,64],"F#m":[42,49,54,57,61,66],"F#":[42,49,54,58,61,66]};
 const OPEN_M=[40,45,50,55,59,64];
 /* akordų diagramos: piešiamos iš tų pačių stygų duomenų, kuriais tikrinami akordai */
 const CHD_X={G7:[43,47,50,55,59,65],D7:[null,null,50,57,60,66],A7:[null,45,52,55,61,64],B7:[null,47,51,57,59,66],C7:[null,48,52,58,60,64],Cmaj7:[null,48,52,55,59,64],Am7:[null,45,52,55,60,64]};
@@ -1998,11 +1998,14 @@ const SONGS2=[null,
  {n:"Daina: Zombie (The Cranberries)",bpm:70,seq:["Em","C","G","D"],h:"Em – C – G – D (po taktą). Virš šios progresijos puikiai tinka Em pentatonika (tos pačios natos kaip G majore)."},
  {n:"Daina: Creep (Radiohead)",bpm:60,seq:["G","B","C","Cm"],h:"Sunkesnis pasirinkimas. G – B – C – Cm, po taktą kiekvienam. B yra A formos barė 2 skersinėje, Cm yra Am formos barė 3 skersinėje. Imkitės jos, kai F ir Bm barė jau skamba."},
  {n:"Daina: Wish You Were Here (Pink Floyd)",bpm:60,seq:["C","D","Am","G","D","C","Am","G"],h:"Posmas: C – D – Am – G – D – C – Am – G. Užsirašykite laipsniais G tonacijoje ir transponuokite į D."}];
-const SONGS3=[null,null,
- {n:"Daina: Paprasta (Paulina Paukštaitytė)",bpm:70,seq:["C","Am","F","G"],h:"C – Am – F – G ratu per visą dainą, po taktą kiekvienam akordui. Programėlėje grokite be kapodastro. Kad skambėtų kaip įraše, uždėkite kapodastrą 1 skersinėje (tada programėlė akordų nebeatpažins, tad tikrinkite tik ritmą)."},
- null,
- {n:"Daina: Nebegalim (Evgenya Redko ir Baltasis Kiras)",bpm:66,seq:["Bm","A","F#m","G"],h:"Bm – A – F#m – G ratu. Bm yra Am formos barė 2 skersinėje, F#m yra Em formos barė 2 skersinėje: puikus barė pratimas. Lengvesnis variantas su kapodastru 2 skersinėje: Am – G – Em – F."},
- {n:"Daina: Patogu (Evgenya Redko)",bpm:70,seq:["G","A","Bm","Bm"],h:"G – A – Bm (2 taktai) ratu. Programėlėje grokite be kapodastro. Kad skambėtų kaip įraše, kapodastras 2 skersinėje. Užsirašykite laipsniais: Bm tonacijoje tai VI – VII – i."}];
+const SONGS3=[null,
+ [{n:"Daina: Take Me Home, Country Roads (John Denver)",bpm:76,seq:["G","G","Em","Em","D","D","C","G"],h:"Posmas: G (2 taktai) – Em (2) – D (2) – C – G. Priedainis: G – D – Em – C, G – D – C – G. Visi akordai iš šio etapo."}],
+ [{n:"Daina: With or Without You (U2)",bpm:72,seq:["C","G","Am","F"],h:"C – G – Am – F visą dainą, po taktą. Originalas D tonacijoje (D – A – Bm – G): kad skambėtų kaip įraše, kapodastras 2 skersinėje, bet tada programėlė akordų neatpažins."},
+ {n:"Daina: Paprasta (Paulina Paukštaitytė)",bpm:70,seq:["C","Am","F","G"],h:"C – Am – F – G ratu per visą dainą, po taktą kiekvienam akordui. Programėlėje grokite be kapodastro. Kad skambėtų kaip įraše, uždėkite kapodastrą 1 skersinėje (tada programėlė akordų nebeatpažins, tad tikrinkite tik ritmą)."}],
+ [{n:"Daina: Wild Thing (The Troggs)",bpm:80,seq:["A","D","E","D"],h:"A – D – E – D ratu, po 2 tvaksnius kiekvienam akordui įraše; pradžiai grokite po taktą. Trys akordai, daug energijos: braukite drąsiai."}],
+ [{n:"Daina: Hotel California (Eagles)",bpm:60,seq:["Bm","F#","A","E","G","D","Em","F#"],h:"Posmas: Bm – F# – A – E – G – D – Em – F#, po taktą. Bm yra Am formos barė 2 skersinėje, F# yra E formos barė 2 skersinėje (kaip F, tik viena skersine aukščiau)."},
+ {n:"Daina: Nebegalim (Evgenya Redko ir Baltasis Kiras)",bpm:66,seq:["Bm","A","F#m","G"],h:"Bm – A – F#m – G ratu. Bm yra Am formos barė 2 skersinėje, F#m yra Em formos barė 2 skersinėje: puikus barė pratimas. Lengvesnis variantas su kapodastru 2 skersinėje: Am – G – Em – F."}],
+ [{n:"Daina: Losing My Religion (R.E.M.)",bpm:66,seq:["Am","Em","Am","Em","Am","Em","Dm","G"],h:"Posmas: Am – Em – Am – Em – Am – Em – Dm – G. Priedainis: F – G – Am (kartojama). Užsirašykite posmą laipsniais Am tonacijoje ir pabandykite Em tonacijoje."}]];
 const SONGS=[{n:"Daina: pirmoji daina ant Em ir Am",own:true,bpm:60,seq:["Em","Em","Am","Am"],h:"Em (2 taktai) – Am (2 taktai) ratu, po 4 smūgius žemyn taktui. Niūniuokite arba dainuokite bet kokią melodiją: svarbiausia nesustoti keičiant akordą."},
  {n:"Daina: Knockin' on Heaven's Door (Bob Dylan)",bpm:66,seq:["G","D","Am","Am","G","D","C","C"],h:"Visa daina sukasi ant dviejų eilučių: G – D – Am (2 taktai) ir G – D – C (2 taktai). Po 4 smūgius kiekvienam taktui. Pirmiausia grokite be dainavimo, tada niūniuokite melodiją."},
  {n:"Daina: Let It Be (The Beatles)",bpm:70,seq:["C","G","Am","F","C","G","F","C"],h:"Posmas: C – G – Am – F, C – G – F – C. Tai ta pati I–V–vi–IV šeima. Ritmas Ž Ž A A Ž A arba paprasti 4 smūgiai žemyn."},
@@ -2051,7 +2054,7 @@ PHASES.forEach((p,i)=>{
   p.ex.unshift({id:"lesson",n:"Dienos teorija",m:2,lesson:true,h:"Viena trumpa pamoka ir užduotis ant gitaros. Pamokos einamos paeiliui, po vieną per dieną. Išėjus visas, šioje vietoje bus etapo testas."});
   if(i>0){const w=p.ex.findIndex(e=>e.id==="warm");p.ex.splice(w+1,0,{id:"notesd",n:"Grifo natos",m:3,drill:true,h:"Kas antrą dieną 4 min natų: tęsiama nuo ten, kur baigėte. Po 3 gerų dienų programėlė pati pereina prie kitos stygos, kol išmoksite visas. Barė akordams 5 etape tai būtina."});}
   const S2=SONGS[i];if(S2){const k=p.ex.findIndex(e=>e.eartr);const mk=x=>({n:x.n,bpm:x.bpm,per:x.per,changes:[x.seq],h:x.h+(x.own?"":" Žodžių ieškokite internete.")+" Programėlė tikrina, ar braukimai laiku ir ar laiku pakeičiate akordą."});
-    p.ex.splice(k<0?p.ex.length:k,0,Object.assign({id:"song",m:5,song:true,opts:[mk(S2)].concat(SONGS2[i]?[mk(SONGS2[i])]:[],SONGS3[i]?[mk(SONGS3[i])]:[])},mk(S2)));}
+    p.ex.splice(k<0?p.ex.length:k,0,Object.assign({id:"song",m:5,song:true,opts:[mk(S2)].concat(SONGS2[i]?[mk(SONGS2[i])]:[],(SONGS3[i]||[]).map(mk))},mk(S2)));}
   /* kad pilna diena tilptų į ~30 min, kai kurie pratimai sutrumpinti */
   const MIN=[{warm:1,notes65:3},{warm:1,scale1:2,scaleopen:3,cgd:3,prog1:3,eartr:3},{warm:1,intv:3,chordnotes:2,pop:3,eartr:3},{warm:1,penta:3,blues:3,impro:3,eartr:3},{warm:2,fbarre:4,move:3,sev:2,eartr:3},{warm:1,ear:4,scale2:3,rhythm:3,eartr:3}][i];
   if(MIN)p.ex.forEach(e=>{if(MIN[e.id])e.m=MIN[e.id];});
@@ -2456,7 +2459,7 @@ function bkFile(file){const r=new FileReader();r.onload=()=>{try{const d=JSON.pa
 try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 function renderAll(){accNav();renderToday();renderGoals();renderTheory();renderMetro();if(!P.round)renderEar();renderEarTrain();renderCal();}
 function render(){renderAll();}
-const APP_V="2026-12-02d";
+const APP_V="2026-12-02e";
 async function checkUpdate(manual){try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const t=await r.text();const m=t.match(/const APP_V="([^"]+)"/);
   if(manual){if(!m)throw 0;if(m[1]===APP_V){toast("Jau naujausia versija ("+APP_V+").");return;}toast("Rasta nauja versija "+m[1]+".");}
   if(m&&m[1]!==APP_V&&!document.getElementById("updBar")){const d=document.createElement("div");d.id="updBar";d.className="note";d.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between";
