@@ -2448,18 +2448,27 @@ document.getElementById("app").addEventListener("click",e=>{const g=e.target.clo
 let bkPending=null;
 function backupHtml(){return `<details class="other" ${bkPending?'open':''}><summary>Pažangos kopija</summary><div class="theory" style="border:0;padding:12px 0 0;gap:10px"><p class="muted">Pažanga saugoma tik šio telefono naršyklėje. Kartą per savaitę išsaugokite kopiją: iš jos viską atkursite pakeitę telefoną ar išvalę naršyklę. Dainų įrašai į kopiją neįeina.</p>
    ${bkPending?`<div class="note confirm"><span>Kopija iš ${bkPending.updatedAt?todayStr(new Date(bkPending.updatedAt)):"nežinomos datos"}. Dabartinė pažanga bus pakeista.</span><button class="btn small primary" id="bkDo">Atkurti</button><button class="btn small" id="bkNo">Atšaukti</button></div>`:`<div class="row" style="justify-content:flex-start"><button class="btn small primary" id="bkSave">Išsaugoti kopiją</button><button class="btn small" id="bkLoad">Atkurti iš kopijos</button></div>`}
-   <input type="file" id="bkFile" accept="application/json,.json" hidden></div></details>`;}
+   <input type="file" id="bkFile" accept="application/json,.json" hidden></div></details>
+   <details class="other" ${rsPending?'open':''}><summary>Pradėti iš naujo</summary><div class="theory" style="border:0;padding:12px 0 0;gap:10px"><p class="muted">Anuliuoja pažangą: etapus, tikslus, pratimų istoriją, testų ir klausos rezultatus. Mikrofono kalibravimas ir nustatymai lieka. Dainų įrašai neištrinami.</p>
+   ${rsPending?`<div class="note confirm"><span><b>${rsPending==="all"?"Bus anuliuota gitaros ir akordeono pažanga.":rsPending==="acc"?"Bus anuliuota akordeono pažanga.":"Bus anuliuota gitaros pažanga."}</b> To atšaukti nebus galima, nebent turite kopiją.</span><button class="btn small" id="bkSave">Pirma išsaugoti kopiją</button><button class="btn small primary" id="rsDo">Anuliuoti</button><button class="btn small" id="rsNo">Atšaukti</button></div>`:`<div class="row" style="justify-content:flex-start"><button class="btn small" data-rs="${accOn()?"acc":"gtr"}">Anuliuoti ${accOn()?"akordeono":"gitaros"} pažangą</button><button class="btn small" data-rs="all">Anuliuoti viską</button></div>`}</div></details>`;}
+let rsPending=null;
+function resetProgress(w){const keep={};["inst","cal","latCal","rmLat","metroWithTimer","grMode","lastBackup"].forEach(k=>{if(S[k]!==undefined)keep[k]=S[k];});const oa=S.acc;
+  if(w==="acc"){S.acc=undefined;delete S.acc;if(oa&&oa.bass)accS().bass=oa.bass;}
+  else{S=Object.assign(fresh(),keep);if(oa){if(w==="gtr")S.acc=oa;else if(oa.bass)accS().bass=oa.bass;}}}
 function bkClick(t){
   if(t.id==="bkSave"){try{const b=new Blob([JSON.stringify(S)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="gitara-pazanga-"+todayStr()+".json";document.body.appendChild(a);a.click();a.remove();S.lastBackup=todayStr();save();toast("Kopija išsaugota atsisiuntimų aplanke.");}catch(e){toast("Nepavyko išsaugoti kopijos.");}return true;}
   if(t.id==="bkLoad"){const f=document.getElementById("bkFile");if(f){f.value="";f.click();}return true;}
   if(t.id==="bkDo"){if(bkPending){if(T.running)pauseT();releaseMic();T.id=null;S=Object.assign(fresh(),bkPending);bkPending=null;save();renderAll();toast("Pažanga atkurta.");}return true;}
   if(t.id==="bkNo"){bkPending=null;renderGoals();return true;}
+  if(t.dataset.rs){rsPending=t.dataset.rs;renderGoals();return true;}
+  if(t.id==="rsNo"){rsPending=null;renderGoals();return true;}
+  if(t.id==="rsDo"){if(rsPending){if(T.running)pauseT();releaseMic();T.id=null;resetProgress(rsPending);rsPending=null;save();renderAll();toast("Pažanga anuliuota. Pradedate nuo 1 etapo.");}return true;}
   return false;}
 function bkFile(file){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=="object"||typeof d.phase!=="number"||!d.log||!d.done)throw 0;bkPending=d;renderGoals();}catch(e){toast("Šis failas nėra programėlės pažangos kopija.");}};r.readAsText(file);}
 try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 function renderAll(){accNav();renderToday();renderGoals();renderTheory();renderMetro();if(!P.round)renderEar();renderEarTrain();renderCal();}
 function render(){renderAll();}
-const APP_V="2026-12-02e";
+const APP_V="2026-12-02f";
 async function checkUpdate(manual){try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const t=await r.text();const m=t.match(/const APP_V="([^"]+)"/);
   if(manual){if(!m)throw 0;if(m[1]===APP_V){toast("Jau naujausia versija ("+APP_V+").");return;}toast("Rasta nauja versija "+m[1]+".");}
   if(m&&m[1]!==APP_V&&!document.getElementById("updBar")){const d=document.createElement("div");d.id="updBar";d.className="note";d.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between";
