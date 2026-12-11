@@ -142,6 +142,8 @@ table.hm{border-collapse:collapse;font-family:var(--f-mono);font-size:.72rem;wid
 table.res{border-collapse:collapse;width:100%;font-size:.9rem}
 .res th{text-align:left;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px}
 .eopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.eopts.e3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mdots{width:100%;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.mdot{min-width:40px;padding:8px 6px;border:2px solid var(--muted);border-radius:10px;font-weight:700;text-align:center}.mdot.on{border-color:var(--done);color:var(--done)}.mdot.bad{border-color:var(--warn);color:var(--warn)}.mdot.cur{border-color:var(--accent)}
 .eopt{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px}
 .eopt small{font-weight:400;color:var(--muted);font-size:.78rem;text-align:center}
 .eopt.right{border-color:var(--done);background:color-mix(in srgb,var(--done) 18%,var(--surface))}
@@ -327,12 +329,13 @@ const PHASES=[
 ];
 
 const EAR_MAP={"0:notes65":1};
-[["hl","Klausa: aukščiau ar žemiau",3,"Išgirsite dvi natas. Ar antroji aukštesnė, ar žemesnė? Šis įgūdis vėliau padės rasti natas gitaroje."],
+/* klausos planas: kiekviename etape dvi užduotys, kurios remiasi tuo, ką tuo metu mokotės; ankstesnes kartoja „Mišrus kartojimas“ */
+[["hl","Klausa: aukščiau ar žemiau ir ritmas",4,"Dvi natos: ar antroji aukštesnė, ar žemesnė? Tada ritmo diktantas: išgirdę vieno takto ritmą, pasirinkite jo užrašą. Ritmą tyliai paplokite kartu.","rh"],
  ["iv","Klausa: intervalai ir natą į gitarą",5,"Pradėkite nuo oktavos ir kvintos. Tada „Natą į gitarą“: išgirdę natą, grokite bet kurią atvirą stygą, o programėlė pasakys, ieškoti aukščiau ar žemiau.","match"],
- ["iv","Klausa: intervalai ir akordai",4,"Intervalai aukštyn ir žemyn, tada majoras ar minoras skiltyje „Akordai“."],
- ["ch","Klausa: akordų rūšys",4,"Pradžioje majoras ir minoras, aukštesniuose lygiuose ir septakordai. Lygį programėlė kelia pati. Klausykite akordo „nuotaikos“."],
- ["ch","Klausa: akordų rūšys ir septakordai",4,"Tęsiate nuo pasiekto lygio. Aukščiausiuose lygiuose skiriami 7, maj7 ir m7."],
- ["pr","Klausa: progresijos",5,"Atpažinkite I–IV–V ir I–V–vi–IV. Tai raktas į dainų mokymąsi iš klausos."]].forEach((x,i)=>{PHASES[i].ex.push({id:"eartr",n:x[1],m:x[2],h:x[3],eartr:x[0],eartr2:x[4]});});
+ ["iv","Klausa: intervalai ir akordai",4,"Intervalai aukštyn ir žemyn, tada akordų rūšys: majoras ar minoras. Klausykite akordo „nuotaikos“.","ch"],
+ ["deg","Klausa: laipsniai ir melodijos",5,"Laipsniai: po kadencijos išgirsite natą ir pasakysite, kelintas tai gamos laipsnis. Tada melodinis diktantas: atkartokite trumpą melodiją gitara, mikrofonas tikrins.","mel"],
+ ["ch","Klausa: septakordai ir progresijų diktantas",4,"Akordų rūšys su septakordais ir apvertimais. Tada progresijų diktantas: kiekvieną akordą atpažinkite atskirai (I, IV, V, vi).","pd"],
+ ["pd","Klausa: progresijos ir melodijos iš klausos",5,"Progresijų diktantas ir melodinis diktantas kartu: tai du įgūdžiai, kurių reikia dainai iš klausos.","mel"]].forEach((x,i)=>{PHASES[i].ex.push({id:"eartr",n:x[1],m:x[2],h:x[3],eartr:x[0],eartr2:x[4]});});
 /* ---------- state ---------- */
 const KEY="gitara-pratybos-v1";
 function todayStr(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
@@ -613,7 +616,7 @@ function releaseMic(){if(TUN.on){TUN.on=false;paintTun();}if(AK.active){AK.round
   if(CH2.active)endChanges();if(RM.active)endRhythm();if(SQ.active)endSeq();if(SC.active){SC.active=false;SC.done=false;}
   if(P.round)stopRound();else if(P.on)micOff();
 }
-function show(v){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));if(v!=="ear2"&&E.sess)endSess();if(SQ.active&&v!=="today"&&v!=="goals")sqStop();if(v!=="today"&&v!=="goals"&&SC.active){SC.active=false;micOff();}if(v==="today")setTimeout(renderToday,0);if(v==="goals")setTimeout(renderGoals,0);if(v!=="cal"&&CAL.active)calStop();["today","goals","theory","metro","ear","ear2","cal"].forEach(k=>document.getElementById("v-"+k).hidden=k!==v);const keep=TUN.on?v==="metro":AK.active?v===AK.view:(SQ.active||(SC.active&&!SC.ex))?(v==="today"||v==="goals"):(CH2.active||RM.active||SC.active)?v==="today":P.round?(P.round.inline?v==="today":v==="ear"):(v==="ear2"&&E.mode==="match");if((P.on||P.round||AK.active||CH2.active||RM.active||SQ.active)&&!keep)releaseMic();window.scrollTo(0,0);}
+function show(v){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));if(v!=="ear2"&&E.sess)endSess();if(SQ.active&&v!=="today"&&v!=="goals")sqStop();if(v!=="today"&&v!=="goals"&&SC.active){SC.active=false;micOff();}if(v==="today")setTimeout(renderToday,0);if(v==="goals")setTimeout(renderGoals,0);if(v!=="cal"&&CAL.active)calStop();["today","goals","theory","metro","ear","ear2","cal"].forEach(k=>document.getElementById("v-"+k).hidden=k!==v);const keep=TUN.on?v==="metro":AK.active?v===AK.view:(SQ.active||(SC.active&&!SC.ex))?(v==="today"||v==="goals"):(CH2.active||RM.active||SC.active)?v==="today":P.round?(P.round.inline?v==="today":v==="ear"):(v==="ear2"&&!!EMODES[E.mode].mic);if((P.on||P.round||AK.active||CH2.active||RM.active||SQ.active)&&!keep)releaseMic();window.scrollTo(0,0);}
 document.querySelector("nav.tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.dataset.v);});
 document.getElementById("app").addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
@@ -882,7 +885,7 @@ function hlName(k){const [d,n]=k.split(" ");return n?(d==="Žemiau"?"žemyn per 
 function glide(q){const a=ac();if(!a||!q)return;const t=a.currentTime+0.05;const fa=440*Math.pow(2,(q.a-69)/12),fb=440*Math.pow(2,(q.b-69)/12);
   const o=a.createOscillator(),g=a.createGain();o.type="triangle";o.frequency.setValueAtTime(fa,t);o.frequency.setValueAtTime(fa,t+0.5);o.frequency.exponentialRampToValueAtTime(fb,t+1.5);
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.3,t+0.03);g.gain.setValueAtTime(0.3,t+1.8);g.gain.exponentialRampToValueAtTime(0.0001,t+2.1);o.connect(g).connect(a.destination);o.start(t);o.stop(t+2.2);
-  pluck(q.a,t+2.5,0.9);pluck(q.b,t+3.3,1.2);}
+  tone(q.a,t+2.5,0.9);tone(q.b,t+3.3,1.2);}
 function pluck(midi,when,dur,vol){
   const a=ac();if(!a)return;const sr=a.sampleRate;const f=440*Math.pow(2,(midi-69)/12);
   const len=Math.floor(sr*dur);const buf=a.createBuffer(1,len,sr);const d=buf.getChannelData(0);
@@ -894,12 +897,24 @@ function pluck(midi,when,dur,vol){
   g.gain.setValueAtTime(vol||0.5,when);g.gain.setValueAtTime(vol||0.5,when+dur-0.08);g.gain.linearRampToValueAtTime(0.0001,when+dur);
   src.connect(lp).connect(g).connect(a.destination);src.start(when);src.stop(when+dur);
 }
-function strum(notes,when,dur){notes.forEach((m,i)=>pluck(m,when+i*0.028,dur,0.32));}
+/* tembras: gitara (stygos modelis) arba akordeonas (dvi šiek tiek išderintos liežuvėlių eilės) */
+function timbre(){const t=S.earTimbre||"auto";if(t==="mix")return E.q&&E.q.tb?E.q.tb:"guitar";return t==="auto"?(accOn()?"acc":"guitar"):t;}
+function reed(midi,when,dur,vol){const a=ac();if(!a)return;const f=440*Math.pow(2,(midi-69)/12);const g=a.createGain(),lp=a.createBiquadFilter();lp.type="lowpass";lp.frequency.value=Math.min(5000,f*6);
+  const v=(vol||0.5)*0.3;g.gain.setValueAtTime(0.0001,when);g.gain.exponentialRampToValueAtTime(v,when+0.04);g.gain.setValueAtTime(v,when+Math.max(0.05,dur-0.12));g.gain.exponentialRampToValueAtTime(0.0001,when+dur);
+  [0,5].forEach(dt=>{const o=a.createOscillator();o.type="sawtooth";o.frequency.value=f*Math.pow(2,dt/1200);o.connect(lp);o.start(when);o.stop(when+dur+0.02);});lp.connect(g).connect(a.destination);}
+function tone(midi,when,dur,vol){if(timbre()==="acc")reed(midi,when,dur,vol);else pluck(midi,when,dur,vol);}
+function strum(notes,when,dur){const acc=timbre()==="acc";notes.forEach((m,i)=>tone(m,when+(acc?0:i*0.028),dur,acc?0.2:0.32));}
 
 /* intervalų dainos: [pustoniai, pavadinimas, daina aukštyn, daina žemyn] */
 const IV={m2:[1,"mažoji sekunda","„Žandikai“ (Jaws) arba „Rožinės panteros“ tema","„Für Elise“ (Bethovenas) pradžia"],M2:[2,"didžioji sekunda","„Never Gonna Give You Up“ (Rick Astley) priedainio pradžia arba „Su gimtadieniu“","„Yesterday“ (The Beatles) pradžia"],m3:[3,"mažoji tercija","„Smoke on the Water“ rifas","„Hey Jude“ (The Beatles) pradžia"],M3:[4,"didžioji tercija","„Oh When the Saints“ pradžia","„Summertime“ (Gershwin) pradžia arba Bethoveno 5-oji simfonija"],P4:[5,"grynoji kvarta","„Love Me Tender“ (Elvis Presley) pradžia arba Vestuvių maršas","„Eine kleine Nachtmusik“ (Mocartas) pradžia"],TT:[6,"tritonis","„The Simpsons“ pradžia","tritonis žemyn skamba taip pat įtemptai kaip aukštyn"],P5:[7,"grynoji kvinta","„Can't Help Falling in Love“ (Elvis Presley) pradžia arba „Star Wars“ tema","„Flintstounų“ tema"],m6:[8,"mažoji seksta","„The Entertainer“ (aukštyn per sekstą)","„Love Story“ tema"],M6:[9,"didžioji seksta","„My Way“ (Frank Sinatra) pradžia („And now“) arba „My Bonnie“","„Nobody Knows the Trouble I've Seen“"],m7:[10,"mažoji septima","„The Winner Takes It All“ (ABBA) priedainio pradžia arba „Somewhere“ (West Side Story)","„Watermelon Man“ (Herbie Hancock)"],M7:[11,"didžioji septima","„Take On Me“ (a-ha) priedainio pirmas šuolis","„I Love You“ (Cole Porter)"],P8:[12,"oktava","„Somewhere Over the Rainbow“","„Willow Weep for Me“"]};
 const CH={maj:[[0,4,7],"Majoras","šviesus, linksmas"],min:[[0,3,7],"Minoras","liūdnesnis, tamsesnis"],dim:[[0,3,6],"Sumažintas","įtemptas, neramus"],aug:[[0,4,8],"Padidintas","sapniškas, „kabantis“"],"7":[[0,4,7,10],"Dominantinis 7","bliuzinis, nori išsispręsti"],maj7:[[0,4,7,11],"Maj7","švelnus, džiazinis"],m7:[[0,3,7,10],"m7","minkštas, ramus"]};
-const DEG={I:[0,"maj"],ii:[2,"min"],iii:[4,"min"],IV:[5,"maj"],V:[7,"maj"],vi:[9,"min"]};
+const DEG={I:[0,"maj"],ii:[2,"min"],iii:[4,"min"],IV:[5,"maj"],V:[7,"maj"],vi:[9,"min"],V7:[7,"7"],i:[0,"min"],iv:[5,"min"],III:[3,"maj"],VI:[8,"maj"],VII:[10,"maj"]};
+const PDN={I:"tonika",ii:"minoras nuo 2 laipsnio",iii:"minoras nuo 3 laipsnio",IV:"subdominantė",V:"dominantė",V7:"dominantė su septima",vi:"paralelinis minoras",i:"tonika (minoras)",iv:"subdominantė (minoras)",III:"majoras nuo 3 laipsnio",VI:"majoras nuo 6 laipsnio",VII:"majoras nuo 7 laipsnio"};
+const SCALE=[0,2,4,5,7,9,11];const SOLF=["do","re","mi","fa","sol","la","si"];
+/* ritmo ląstelės: trukmė tvaksniais, užgavimai (tvaksnio dalimis), skiemenys */
+const RC={Q:{b:1,o:[0],t:"ketvirtinė",s:"ta"},E:{b:1,o:[0,.5],t:"aštuntinės",s:"ti-ti"},H:{b:2,o:[0],t:"pusinė",s:"ta-a"},R:{b:1,o:[],t:"pauzė",s:"(pauzė)"},D:{b:2,o:[0,1.5],t:"taškuota ketvirtinė",s:"ta-i ti"},X:{b:1,o:[.5],t:"aštuntinė po pauzės",s:"(p) ti"},S:{b:1,o:[0,.25,.5,.75],t:"šešioliktinės",s:"ti-ri-ti-ri"},Y:{b:2,o:[0,.5,1.5],t:"sinkopė",s:"ti ta ti"}};
+function rhText(k){return k.split(".").map(c=>RC[c].s).join(" ");}
+function rhOn(k){const o=[];let b=0;k.split(".").forEach(c=>{RC[c].o.forEach(x=>o.push(b+x));b+=RC[c].b;});return o;}
 const PR={"I–IV–V–I":["I","IV","V","I"],"I–V–vi–IV":["I","V","vi","IV"],"I–vi–IV–V":["I","vi","IV","V"],"vi–IV–I–V":["vi","IV","I","V"],"ii–V–I–I":["ii","V","I","I"],"I–IV–I–V":["I","IV","I","V"]};
 const OPEN=[40,45,50,55,59,64];
 const EMODES={
@@ -907,61 +922,99 @@ const EMODES={
   match:{t:"Natą į gitarą",d:"Išgirsite natą. Suraskite ją gitaroje ir sugrokite. Mikrofonas patikrins.",mic:true,levels:[{t:"Atviros stygos",pool:OPEN},{t:"6 ir 5 styga, 0–5 sk.",pool:[40,41,43,45,47,48,50,52]},{t:"Visos natos 6–3 stygose",pool:Array.from({length:21},(_,i)=>40+i)}]},
   iv:{t:"Intervalai",d:"Išgirsite dvi natas. Koks atstumas tarp jų?",levels:[["P8","P5"],["P8","P5","M3"],["P8","P5","M3","m3"],["P8","P5","P4","M3","m3"],["P8","P5","P4","M3","m3","M2","m2"],["P8","P5","P4","M3","m3","M2","m2","M6","m6"],Object.keys(IV)]},
   ch:{t:"Akordai",d:"Išgirsite akordą. Kokios jis rūšies?",levels:[["maj","min"],["maj","min","dim"],["maj","min","7"],["maj","min","7","maj7","m7"],["maj","min","dim","aug","7","maj7","m7"]]},
-  pr:{t:"Progresijos",d:"Išgirsite 4 akordus. Kuri tai progresija? 1 ir 2 lygyje pirmas akordas yra tonacijos I. 3 lygyje progresija gali prasidėti ir nuo vi ar ii.",levels:[["I–IV–V–I","I–V–vi–IV"],["I–IV–V–I","I–V–vi–IV","I–vi–IV–V"],["I–IV–V–I","I–V–vi–IV","I–vi–IV–V","vi–IV–I–V","ii–V–I–I"]]}
+  pr:{t:"Progresijos",d:"Išgirsite 4 akordus. Kuri tai progresija? 1 ir 2 lygyje pirmas akordas yra tonacijos I. 3 lygyje progresija gali prasidėti ir nuo vi ar ii.",levels:[["I–IV–V–I","I–V–vi–IV"],["I–IV–V–I","I–V–vi–IV","I–vi–IV–V"],["I–IV–V–I","I–V–vi–IV","I–vi–IV–V","vi–IV–I–V","ii–V–I–I"]]},
+  deg:{t:"Laipsniai tonacijoje",d:"Išgirsite kadenciją I–IV–V–I, kuri nustato tonaciją, ir vieną natą. Kelintas tai gamos laipsnis? Tai pagrindas melodijoms ir dainoms iš klausos.",levels:[["1","3","5"],["1","2","3","5"],["1","2","3","4","5"],["1","2","3","4","5","6"],["1","2","3","4","5","6","7"]]},
+  pd:{t:"Progresijų diktantas",d:"Išgirsite 4 akordus. Pirmas visada tonacijos I (minore i). Atpažinkite kitus tris po vieną.",levels:[["I","IV","V"],["I","IV","V","vi"],["I","ii","IV","V","vi"],["I","ii","iii","IV","V","V7","vi"],["i","iv","V","VI","VII","III"]]},
+  rh:{t:"Ritmo diktantas",d:"Išgirsite 4 tvaksnių įžangą ir vieno takto ritmą. Kuris užrašas jį atitinka?",levels:[{t:"Ketvirtinės ir pusinės",c:["Q","H"]},{t:"Ir aštuntinės",c:["Q","E","H"]},{t:"Ir pauzės",c:["Q","E","H","R"]},{t:"Ir taškuota ketvirtinė, aštuntinė po pauzės",c:["Q","E","H","R","D","X"]},{t:"Ir šešioliktinės, sinkopė",c:["Q","E","H","R","D","X","S","Y"]}]},
+  mel:{t:"Melodinis diktantas",d:"Išgirsite trumpą melodiją. Atkartokite ją instrumentu, o mikrofonas tikrins kiekvieną natą. Pirmą natą pasakysime.",mic:true,levels:[{t:"2 gretimos natos",n:2,leap:0},{t:"3 natos žingsniais",n:3,leap:0},{t:"3 natos su šuoliais",n:3,leap:1},{t:"4 natos",n:4,leap:1},{t:"5 natos su dideliais šuoliais",n:5,leap:2}]},
+  mix:{t:"Mišrus kartojimas",d:"Trumpa sesija iš ankstesnių etapų klausos užduočių, dažniau iš tų, kuriose sekasi prasčiausiai. Kiekviena užduotis jūsų pasiektu lygiu, lygiai nekeičiami.",levels:[{t:"pasiekti užduočių lygiai"}]}
 };
-const EORDER=["hl","iv","ch","pr","match"];
+const EORDER=["hl","rh","iv","ch","deg","pr","pd","mel","match","mix"];
 const E={badSince:0,mode:"hl",q:null,answered:false,ivStyle:"up",ignoreUntil:0,okSince:0,mmT0:0,readyAt:0,sess:null,last:null};
 function eSt(){if(!S.earSt)S.earSt={level:{},items:{},total:{}};if(!S.earSt.len)S.earSt.len=10;return S.earSt;}
 function eLevel(m){return eSt().level[m]||0;}
 function rnd(a){return a[Math.floor(Math.random()*a.length)];}
 function ri(a,b){return a+Math.floor(Math.random()*(b-a+1));}
-function makeQ(){
-  const m=E.mode,L=eLevel(m),def=EMODES[m];const F=E.sess&&E.sess.fix?E.sess.fixOpts:null;
+/* kurie klausos režimai buvo ankstesniuose etapuose (mišriam kartojimui, be mikrofono užduočių) */
+function earModesOf(ex){return [ex.eartr||ex.ear].concat(ex.eartr2?[ex.eartr2]:[]).filter(Boolean);}
+function mixModes(){const L=accOn()?ACC:PHASES;const cur=accOn()?A_().phase:S.phase;const out=[];
+  for(let i=0;i<cur&&i<L.length;i++)L[i].ex.forEach(e=>earModesOf(e).forEach(m=>{if(!EMODES[m].mic&&m!=="mix"&&!out.includes(m))out.push(m);}));return out;}
+function lastGrade(m){const H=(S.earHist||[]).filter(x=>x.mode===m&&!x.fix);return H.length?H[H.length-1].grade:6;}
+function pickMix(){const M=E.sess.mix;const w=M.map(m=>1+(10-lastGrade(m))/2);let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<M.length;i++){r-=w[i];if(r<=0)return M[i];}return M[M.length-1];}
+function rhGen(cells){let out;do{out=[];let left=4;while(left>0){const c=rnd(cells.filter(x=>RC[x].b<=left));out.push(c);left-=RC[c].b;}}while(cells.length>2&&out.every(c=>c==="Q"||c==="H")&&Math.random()<0.7);return out.join(".");}
+function rhDiff(a,b){const A=rhOn(a),B=rhOn(b);return A.filter(x=>!B.includes(x)).length+B.filter(x=>!A.includes(x)).length;}
+function makeQ(){const q=makeQ0();if(q&&(S.earTimbre==="mix"))q.tb=rnd(["guitar","acc"]);return q;}
+function makeQ0(){
+  const mix=E.sess&&E.sess.mix;const m=mix?pickMix():E.mode,L=eLevel(m),def=EMODES[m];const F=E.sess&&E.sess.fix?E.sess.fixOpts:null;
   if(m==="hl"){const lo=def.levels[L].min;let a=ri(48,67),dist=ri(lo,def.levels[L].max||7),up=Math.random()<.5;if(E.sess&&E.sess.fix){const W=weakItems("hl").filter(w=>/\d/.test(w.k));if(W.length&&Math.random()<0.65){const w=rnd(W.slice(0,3));up=w.k.startsWith("Aukščiau");dist=+w.k.split(" ")[1];}}return {kind:m,a,b:up?a+dist:a-dist,ans:up?"Aukščiau":"Žemiau",opts:["Žemiau","Aukščiau"]};}
-  if(m==="iv"){const opts=F||def.levels[L];const k=rnd(opts);const st=E.ivStyle==="mix"?rnd(["up","down","harm"]):E.ivStyle;const a=st==="down"?ri(57,69):ri(45,57);return {kind:m,a,semi:IV[k][0],style:st,ans:k,opts};}
-  if(m==="ch"){const opts=F||def.levels[L];const k=rnd(opts);return {kind:m,root:ri(45,55),ans:k,opts};}
+  if(m==="iv"){const opts=F||def.levels[L];const k=rnd(opts);const sty=mix?"mix":E.ivStyle;const st=sty==="mix"?rnd(["up","down","harm"]):sty;const a=st==="down"?ri(57,69):ri(45,57);return {kind:m,a,semi:IV[k][0],style:st,ans:k,opts};}
+  if(m==="ch"){const opts=F||def.levels[L];const k=rnd(opts);/* nuo 3 lygio akordai skamba ir apversti, kaip tikroje muzikoje */return {kind:m,root:ri(45,55),inv:L>=2&&Math.random()<0.5?ri(1,2):0,ans:k,opts};}
   if(m==="pr"){const opts=F||def.levels[L];const k=rnd(opts);return {kind:m,key:ri(45,52),ans:k,opts};}
+  if(m==="deg"){const opts=F||def.levels[L];const k=rnd(opts);return {kind:m,key:ri(48,55),ans:k,opts};}
+  if(m==="pd"){let opts=F||def.levels[L];const minor=def.levels[L].includes("i")&&!F||(F&&F.some(x=>/^(i|iv|VI|VII|III)$/.test(x)));const first=minor?"i":"I";if(!opts.includes(first))opts=[first].concat(opts);
+    const seq=[first];while(seq.length<4){const c=rnd(opts);if(c!==seq[seq.length-1])seq.push(c);}
+    return {kind:m,key:ri(45,52),seq,slot:1,got:[],ans:seq.join("–"),opts};}
+  if(m==="rh"){const cells=def.levels[L].c;const ans=rhGen(cells);const C=[];for(let i=0;i<80&&C.length<30;i++){const x=rhGen(cells);if(x!==ans&&!C.includes(x))C.push(x);}
+    const d=shuf(C).sort((a,b)=>rhDiff(ans,a)-rhDiff(ans,b)).slice(0,3);return {kind:m,ans,opts:shuf([ans].concat(d)),bpm:L>=4?72:80};}
+  if(m==="mel"){const lv=def.levels[L];const key=rnd([48,50,52,53,55]);const sc=[];for(let o=-1;o<=1;o++)SCALE.forEach(x=>sc.push(key+o*12+x));
+    const ok=n=>n>=key-5&&n<=key+12;let i=sc.indexOf(key+rnd([0,4,7]));if(Math.random()<0.3&&lv.n>2)i=sc.indexOf(key+rnd([2,5,9]));const notes=[sc[i]];
+    while(notes.length<lv.n){const big=lv.leap&&Math.random()<(lv.leap>1?0.55:0.4);const st=(big?(lv.leap>1?rnd([2,3,4]):2):1)*(Math.random()<.5?1:-1);const j=i+st;if(j<0||j>=sc.length||!ok(sc[j]))continue;i=j;notes.push(sc[i]);}
+    return {kind:m,notes,pos:0,err:0,ans:notes.map(n=>NOTES[n%12]).join(" "),opts:[]};}
   if(m==="match"){const pool=(E.sess&&E.sess.fixPool&&E.sess.fixPool.length)?E.sess.fixPool:def.levels[L].pool;let n;do{n=rnd(pool);}while(pool.length>1&&E.q&&E.q.note===n);return {kind:m,note:n,ans:NOTES[n%12]+(Math.floor(n/12)-1),opts:[]};}
 }
-function chordNotes(root,type){const iv=CH[type][0];return [root-12].concat(iv.map(x=>root+x));}
+function chordNotes(root,type,inv){const iv=CH[type][0];if(!inv)return [root-12].concat(iv.map(x=>root+x));
+  const up=iv.map((x,i)=>i<inv?x+12:x).sort((a,b)=>a-b);return [root+up[0]-12].concat(up.map(x=>root+x));}
+/* progresija su balsų vedimu: viršutiniai balsai juda kuo mažiau, bose šaknis */
+function progNotes(key,degs){let prev=key+7;return degs.map(dg=>{const [o,ty]=DEG[dg];const iv=CH[ty][0];let best=null,bd=1e9;
+  for(let base=key-7;base<=key+9;base++){if(((base-key-o)%12+12)%12)continue;for(let inv=0;inv<iv.length;inv++){const up=iv.map((x,i)=>i<inv?x+12:x);const ns=up.map(x=>base+x);const mid=(Math.min(...ns)+Math.max(...ns))/2;const d=Math.abs(mid-prev);if(Math.min(...ns)>=key-2&&Math.max(...ns)<=key+19&&d<bd){bd=d;best=ns;}}}
+  prev=(Math.min(...best)+Math.max(...best))/2;let b=key+o;if(b>key+4)b-=12;return [b-12].concat(best.sort((x,y)=>x-y));});}
+function playRh(k,t,bpm){const a=ac();const spb=60/bpm;const g=a.createGain();g.gain.value=0.35;g.connect(a.destination);
+  for(let i=0;i<4;i++)click(t+i*spb,i===0);const t0=t+4*spb;for(let i=0;i<4;i++)click(t0+i*spb,false,g);
+  const on=rhOn(k);on.forEach((b,i)=>{const nx=i+1<on.length?on[i+1]:4;tone(57,t0+b*spb,Math.max(0.12,Math.min(1.4,(nx-b)*spb*0.92)),0.6);});return 8*spb+0.3;}
 function playQ(q,which){
   q=q||E.q;if(!q)return 0;const a=ac();if(!a)return 0;const t=a.currentTime+0.06;
-  if(q.kind==="hl"){pluck(q.a,t,1.0);pluck(q.b,t+0.9,1.2);return 2.1;}
+  if(q.kind==="hl"){tone(q.a,t,1.0);tone(q.b,t+0.9,1.2);return 2.1;}
   if(q.kind==="iv"){const k=which||q.ans;const semi=IV[k][0];const st=q.style;
-    if(st==="harm"){pluck(q.a,t,1.6,0.38);pluck(q.a+semi,t,1.6,0.38);return 1.6;}
-    if(st==="down"){pluck(q.a,t,1.0);pluck(q.a-semi,t+0.85,1.3);return 2.15;}
-    pluck(q.a,t,1.0);pluck(q.a+semi,t+0.85,1.3);return 2.15;}
-  if(q.kind==="ch"){const k=which||q.ans;strum(chordNotes(q.root,k),t,2.0);return 2;}
-  if(q.kind==="pr"){const k=which||q.ans;PR[k].forEach((dg,i)=>{const [o,ty]=DEG[dg];let r=q.key+o;if(r>q.key+6)r-=12;strum(chordNotes(r,ty),t+i*1.05,1.15);});return 4.3;}
-  if(q.kind==="match"){pluck(q.note,t,1.6,0.55);return 1.6;}
+    if(st==="harm"){tone(q.a,t,1.6,0.38);tone(q.a+semi,t,1.6,0.38);return 1.6;}
+    if(st==="down"){tone(q.a,t,1.0);tone(q.a-semi,t+0.85,1.3);return 2.15;}
+    tone(q.a,t,1.0);tone(q.a+semi,t+0.85,1.3);return 2.15;}
+  if(q.kind==="ch"){const k=which||q.ans;strum(chordNotes(q.root,k,q.inv),t,2.0);return 2;}
+  if(q.kind==="pr"){const k=which||q.ans;progNotes(q.key,PR[k]).forEach((ns,i)=>strum(ns,t+i*1.05,1.15));return 4.3;}
+  if(q.kind==="pd"){if(which){strum(progNotes(q.key,[q.seq[0],which])[1],t,1.4);return 1.4;}progNotes(q.key,q.seq).forEach((ns,i)=>strum(ns,t+i*1.05,1.15));return 4.3;}
+  if(q.kind==="deg"){const k=which||q.ans;const n=q.key+SCALE[+k-1];if(which){tone(q.key,t,0.7);tone(n,t+0.75,1.2);return 2;}
+    progNotes(q.key,["I","IV","V","I"]).forEach((ns,i)=>strum(ns,t+i*0.7,0.8));tone(n,t+3.5,1.4,0.6);return 4.9;}
+  if(q.kind==="rh")return playRh(which||q.ans,t,q.bpm);
+  if(q.kind==="mel"){q.notes.forEach((n,i)=>tone(n,t+i*0.62,0.7,0.55));return q.notes.length*0.62+0.2;}
+  if(q.kind==="match"){tone(q.note,t,1.6,0.55);return 1.6;}
   return 0;
 }
 function record(m,label,ok){const s=eSt();s.items[m]=s.items[m]||{};const it=s.items[m][label]||{n:0,ok:0};it.n++;if(ok)it.ok++;s.items[m][label]=it;s.total[m]=s.total[m]||{n:0,ok:0};s.total[m].n++;if(ok)s.total[m].ok++;}
-function levelName(m,L){const lv=EMODES[m].levels[L];if(Array.isArray(lv))return lv.map(k=>m==="iv"?k:m==="ch"?CH[k][1]:k).join(", ");return lv.t;}
-function optLabel(m,k){if(m==="iv")return `<b>${k}</b><small>${IV[k][1]}</small>`;if(m==="ch")return `<b>${CH[k][1]}</b><small>${CH[k][2]}</small>`;return `<b>${k}</b>`;}
-function ansName(m,k){return m==="ch"?CH[k][1]:k;}
+function levelName(m,L){const lv=EMODES[m].levels[L];if(Array.isArray(lv))return lv.map(k=>m==="iv"?k:m==="ch"?CH[k][1]:m==="deg"?k+" ("+SOLF[k-1]+")":k).join(", ");return lv.t;}
+function optLabel(m,k){if(m==="deg")return `<b>${k}</b><small>${SOLF[k-1]}</small>`;if(m==="pd")return `<b>${k}</b><small>${PDN[k]}</small>`;if(m==="rh")return rhSvg(k)+`<small>${rhText(k)}</small>`;if(m==="iv")return `<b>${k}</b><small>${IV[k][1]}</small>`;if(m==="ch")return `<b>${CH[k][1]}</b><small>${CH[k][2]}</small>`;return `<b>${k}</b>`;}
+function ansName(m,k){return m==="ch"?CH[k][1]:m==="rh"?rhText(k):m==="deg"?k+" ("+SOLF[k-1]+")":k;}
 const GRADE_W={10:"puikiai",9:"labai gerai",8:"gerai",7:"vidutiniškai",6:"patenkinamai",5:"pakankamai"};
 function gradeWord(g){return GRADE_W[g]||"reikia pasistengti";}
 
 /* sesija */
 function startSess(fix){
-  const s=eSt();E.sess={fix:!!fix,fixOpts:fix?fixSet(E.mode):null,fixPool:fix&&E.mode==="match"?Array.from({length:21},(_,i)=>40+i).filter(m=>weakItems("match").some(w=>w.k===NOTES[m%12])):null,mode:E.mode,level:eLevel(E.mode),n:s.len,i:0,ok:0,times:[],replays:0,conf:{},t0:Date.now()};E.last=null;E.q=null;
-  if(E.mode==="match"&&!P.on){micOn().then(ok=>{if(!ok){E.sess=null;renderEarTrain();return;}nextQ(true);});return;}
+  const s=eSt();E.sess={fix:!!fix,fixOpts:fix?fixSet(E.mode):null,fixPool:fix&&E.mode==="match"?Array.from({length:21},(_,i)=>40+i).filter(m=>weakItems("match").some(w=>w.k===NOTES[m%12])):null,mode:E.mode,level:eLevel(E.mode),n:E.mode==="mix"?8:s.len,mix:E.mode==="mix"?mixModes():null,slotOk:0,slotN:0,chs:[],i:0,ok:0,times:[],replays:0,conf:{},t0:Date.now()};E.last=null;E.q=null;
+  if(E.sess.mix&&!E.sess.mix.length){E.sess=null;toast("Mišrus kartojimas atsiras nuo 2 etapo.");renderEarTrain();return;}
+  if(EMODES[E.mode].mic&&!P.on){micOn().then(ok=>{if(!ok){E.sess=null;renderEarTrain();return;}nextQ(true);});return;}
   nextQ(true);
 }
 function nextQ(play){
   const ss=E.sess;if(ss&&ss.i>=ss.n){endSess();return;}
-  E.q=makeQ();E.answered=false;E.okSince=0;E.badSince=0;renderEarTrain();
+  E.q=makeQ();E.answered=false;E.okSince=0;E.badSince=0;if(ss&&E.q.opts.length)ss.chs.push(E.q.kind==="pd"?Math.pow(1/E.q.opts.length,3):1/E.q.opts.length);renderEarTrain();
   if(play){const d=playQ();E.ignoreUntil=performance.now()+d*1000+310+selfLat()*1000;E.readyAt=performance.now()+d*1000;E.mmT0=E.readyAt;}
 }
 function answer(k){
-  const q=E.q,ss=E.sess;if(!q)return;
+  const q=E.q,ss=E.sess;if(!q)return;if(q.kind==="pd")return answerPd(k);
   if(E.answered||!ss){playQ(q,k);return;}
   E.answered=true;const ok=k===q.ans;const t=Math.max(0,(performance.now()-E.readyAt)/1000);
   ss.i++;ss.times.push(t);if(ok)ss.ok++;else{const key=ansName(q.kind,q.ans)+" → "+ansName(q.kind,k);ss.conf[key]=(ss.conf[key]||0)+1;}
-  record(q.kind,q.kind==="hl"?q.ans+" "+Math.abs(q.b-q.a):q.ans,ok);if(!ok){const cf=eConf(q.kind);cf[q.ans+"|"+k]=(cf[q.ans+"|"+k]||0)+1;}beep(ok);
+  if(q.kind==="rh")[...new Set(q.ans.split("."))].forEach(c=>record("rh",RC[c].t,ok));else{record(q.kind,q.kind==="hl"?q.ans+" "+Math.abs(q.b-q.a):q.ans,ok);if(!ok){const cf=eConf(q.kind);cf[q.ans+"|"+k]=(cf[q.ans+"|"+k]||0)+1;}}beep(ok);
   const fb=document.getElementById("eFb");
-  let extra="";if(q.kind==="iv")extra=` Įsiminkite${q.style==="down"?" (žemyn)":""}: ${IV[q.ans][q.style==="down"?3:2]}.`;if(q.kind==="ch")extra=` Skamba ${CH[q.ans][2]}.`;
+  let extra="";if(q.kind==="iv")extra=` Įsiminkite${q.style==="down"?" (žemyn)":""}: ${IV[q.ans][q.style==="down"?3:2]}.`;if(q.kind==="ch")extra=` Skamba ${CH[q.ans][2]}.`;if(q.kind==="rh")extra=` Paplokite skiemenimis: ${rhText(q.ans)}.`;if(q.kind==="deg"&&!ok)extra=` Paspaudę variantą išgirsite toniką (do) ir tą laipsnį.`;
   if(fb){fb.className="efb "+(ok?"good":"bad");fb.innerHTML=(ok?"Teisingai! ":"Ne visai. Teisingas atsakymas: <b>"+ansName(q.kind,q.ans)+"</b>.")+extra+(!ok&&q.kind!=="hl"?"<br><span class='muted'>Paspauskite variantus ir palyginkite, kaip jie skamba.</span>":"")+(!ok&&q.kind==="hl"?"<br><span class='muted'>Tyliai padainuokite abi natas: ar balsas kyla, ar leidžiasi?</span><br><button class='btn small' id='eGlide'>Išgirsti su slinktimi</button>":"");}
   document.querySelectorAll("[data-eans]").forEach(b=>{const v=b.dataset.eans;b.classList.toggle("right",v===q.ans);b.classList.toggle("wrongb",v===k&&!ok);});
   const nx=document.getElementById("eNext");if(nx){nx.hidden=false;nx.textContent=ss.i>=ss.n?"Baigti sesiją":"Kitas klausimas";}
@@ -973,7 +1026,7 @@ function paintProg(){const p=document.getElementById("eProg");const ss=E.sess;if
 function notePos(n){for(let i=OPEN.length-1;i>=0;i--)if(n>=OPEN[i])return {s:6-i,fr:n-OPEN[i]};return {s:6,fr:0};}
 function posText(n){const p=notePos(n);return `${p.s} styga, ${p.fr?p.fr+" skersinė":"atvira"}`;}
 function earStable(st){
-  const q=E.q,ss=E.sess;if(!q||q.kind!=="match"||E.answered||!ss)return;const now=performance.now();
+  const q=E.q,ss=E.sess;if(!q||E.answered||!ss)return;if(q.kind==="mel"){melStable(st);return;}if(q.kind!=="match")return;const now=performance.now();
   const heard=document.getElementById("eHeard");
   if(now<E.ignoreUntil){P.hist=[];if(heard)heard.textContent="Klausykite…";return;}
   if(!st){E.okSince=0;E.badSince=0;if(heard){heard.textContent="Klausau…";heard.className="heard";}return;}
@@ -987,11 +1040,62 @@ function earStable(st){
     let d=q.note-st.midi;if(ss.level<2){d=((d%12)+12)%12;if(d>6)d-=12;}
     if(heard&&now-E.badSince>350){heard.className="heard bad";heard.textContent=`Girdžiu ${st.name}${st.oct}. `+(Math.abs(d)<=2?"Labai arti! ":"")+(d>0?"Ieškokite aukščiau ↑":"Ieškokite žemiau ↓")+(Math.abs(d)<=4?` (${Math.abs(d)} ${ltPl(Math.abs(d),"pustonis","pustoniai","pustonių")})`:"");}}
 }
+/* melodinis diktantas: natos tikrinamos paeiliui, oktava nesvarbi */
+function melLbl(d){const k=Object.keys(IV).find(x=>IV[x][0]===Math.abs(d));return (d>0?"aukštyn: ":"žemyn: ")+(k?IV[k][1]:Math.abs(d)+" pust.");}
+function melDots(q){return q.notes.map((n,i)=>`<span class="mdot ${i<q.pos?'on':''} ${i===q.pos&&q.wrongAt===i?'bad':''} ${i===q.pos&&q.wrongAt!==i?'cur':''}">${i===0||i<q.pos?NOTES[n%12]:'?'}</span>`).join('');}
+function paintMel(){const el=document.getElementById("eMel");if(el&&E.q&&E.q.kind==="mel")el.innerHTML=melDots(E.q);}
+function melStable(st){const q=E.q;const now=performance.now();const heard=document.getElementById("eHeard");
+  if(now<E.ignoreUntil){P.hist=[];if(heard)heard.textContent="Klausykite…";return;}
+  if(!st){E.okSince=0;E.badSince=0;if(heard){heard.textContent="Klausau…";heard.className="heard";}return;}
+  const want=q.notes[q.pos]%12,pc=st.midi%12,prev=q.pos>0?q.notes[q.pos-1]%12:-1;
+  if(pc===want){E.badSince=0;if(heard){heard.textContent="Girdžiu: "+st.name+st.oct;heard.className="heard good";}
+    if(!E.okSince)E.okSince=now;else if(now-E.okSince>150){E.okSince=0;if(q.pos>0&&q.wrongAt!==q.pos)record("mel",melLbl(q.notes[q.pos]-q.notes[q.pos-1]),true);q.pos++;paintMel();if(q.pos>=q.notes.length)melDone(false);}}
+  else if(pc===prev){E.okSince=0;E.badSince=0;if(heard){heard.className="heard";heard.textContent="Girdžiu: "+st.name+st.oct+". Dabar kita nata.";}}
+  else{E.okSince=0;if(!E.badSince)E.badSince=now;else if(now-E.badSince>350){let d=want-pc;d=((d%12)+12)%12;if(d>6)d-=12;
+    if(heard){heard.className="heard bad";heard.textContent=`Girdžiu ${st.name}${st.oct}. `+(Math.abs(d)<=2?"Labai arti! ":"")+(d>0?"Ieškokite aukščiau ↑":"Ieškokite žemiau ↓");}
+    if(q.pos>0&&q.wrongAt!==q.pos){q.wrongAt=q.pos;q.err++;record("mel",melLbl(q.notes[q.pos]-q.notes[q.pos-1]),false);paintMel();}}}
+}
+function melDone(skip){const q=E.q,ss=E.sess;if(!q||!ss||E.answered)return;E.answered=true;const t=Math.max(0,(performance.now()-E.mmT0)/1000);const ok=!skip&&!q.err&&!q.hinted;ss.i++;if(ok)ss.ok++;ss.times.push(t);
+  if(!ok){const key=skip?"Neatkartota melodija":"Melodija su klaidomis";ss.conf[key]=(ss.conf[key]||0)+1;}
+  beep(ok);q.pos=q.notes.length;paintMel();const fb=document.getElementById("eFb");
+  if(fb){fb.className="efb "+(ok?"good":"bad");fb.innerHTML=(ok?`Teisingai, be klaidų: <b>${q.ans}</b> per ${t.toFixed(1)} s.`:skip?`Melodija buvo: <b>${q.ans}</b>.`:q.err?`Atkartojote <b>${q.ans}</b>, bet su ${q.err} ${ltPl(q.err,"klaida","klaidomis","klaidų")}.`:`Atkartojote <b>${q.ans}</b> su užuomina.`)+(ok?"":"<br><span class='muted'>Paklausykite dar kartą, tyliai padainuokite ir tik tada grokite.</span>");}
+  paintProg();const nx=document.getElementById("eNext");if(nx){nx.hidden=false;nx.textContent=ss.i>=ss.n?"Baigti sesiją":"Kitas klausimas";}
+  if(ok)setTimeout(()=>{if(E.q===q&&E.sess===ss)nextQ(true);},1400);}
+/* progresijų diktantas: akordai atpažįstami po vieną */
+function pdSlots(q){return q.seq.map((c,i)=>{if(i===0)return `<span class="mdot on">${c}</span>`;const g=q.got[i-1];if(g==null)return `<span class="mdot ${i===q.slot?'cur':''}">?</span>`;return `<span class="mdot ${g===c?'on':'bad'}">${g===c?c:`<s>${g}</s> ${c}`}</span>`;}).join('');}
+function paintPd(){const el=document.getElementById("ePd");if(el&&E.q&&E.q.kind==="pd")el.innerHTML=pdSlots(E.q);}
+function answerPd(k){const q=E.q,ss=E.sess;if(E.answered||!ss){playQ(q,k);return;}
+  const want=q.seq[q.slot];const ok=k===want;q.got.push(k);ss.slotN++;if(ok)ss.slotOk++;record("pd",want,ok);
+  if(!ok){const cf=eConf("pd");cf[want+"|"+k]=(cf[want+"|"+k]||0)+1;const key=want+" → "+k;ss.conf[key]=(ss.conf[key]||0)+1;}
+  q.slot++;paintPd();if(q.slot<4)return;
+  E.answered=true;const all=q.got.every((g,i)=>g===q.seq[i+1]);const t=Math.max(0,(performance.now()-E.readyAt)/1000);ss.i++;ss.times.push(t);if(all)ss.ok++;beep(all);
+  const fb=document.getElementById("eFb");if(fb){fb.className="efb "+(all?"good":"bad");fb.innerHTML=(all?"Teisingai! ":"Ne visai. Progresija: <b>"+q.seq.join(" – ")+"</b>.")+(all?"":"<br><span class='muted'>Paspauskite variantus: išgirsite toniką ir po jos tą akordą.</span>");}
+  const nx=document.getElementById("eNext");if(nx){nx.hidden=false;nx.textContent=ss.i>=ss.n?"Baigti sesiją":"Kitas klausimas";}paintProg();
+  if(all)setTimeout(()=>{if(E.q===q&&E.sess===ss)nextQ(true);},1200);}
+/* ritmo užrašas: natos be penklinės, po jomis tvaksnių numeriai */
+function rhSvg(k){const W=40,y=30;let x=6,s='';
+  const head=(cx,f)=>`<ellipse cx="${cx}" cy="${y}" rx="5" ry="3.6" transform="rotate(-20 ${cx} ${y})" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="1.5"/>`;
+  const n=(cx,f)=>head(cx,f!==false)+`<line x1="${cx+4.6}" y1="${y-1}" x2="${cx+4.6}" y2="6" stroke="currentColor" stroke-width="1.4"/>`;
+  const flag=cx=>`<path d="M${cx+4.6} 6 q2 6 7 9 q-3 -2 -7 -4" fill="currentColor" stroke="currentColor" stroke-width="1"/>`;
+  const beam=(a,b,yy)=>`<rect x="${a+3.9}" y="${yy}" width="${b-a+1.4}" height="3" fill="currentColor"/>`;
+  const qrest=cx=>`<path d="M${cx} 10 l5 6 l-4 5 l5 6 q-6 -2 -3 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>`;
+  const erest=cx=>`<circle cx="${cx}" cy="18" r="2.4" fill="currentColor"/><path d="M${cx} 19 q4 1 6 -2 l-4 14" fill="none" stroke="currentColor" stroke-width="1.6"/>`;
+  k.split(".").forEach(c=>{
+    if(c==="Q")s+=n(x);else if(c==="H")s+=n(x,false);
+    else if(c==="E")s+=n(x)+n(x+W/2)+beam(x,x+W/2,6);
+    else if(c==="S"){for(let i=0;i<4;i++)s+=n(x+i*W/4);s+=beam(x,x+3*W/4,6)+beam(x,x+3*W/4,11);}
+    else if(c==="R")s+=qrest(x+2);
+    else if(c==="X")s+=erest(x+2)+n(x+W/2)+flag(x+W/2);
+    else if(c==="D")s+=n(x)+`<circle cx="${x+10}" cy="${y}" r="1.7" fill="currentColor"/>`+n(x+1.5*W)+flag(x+1.5*W);
+    else if(c==="Y")s+=n(x)+flag(x)+n(x+W/2)+n(x+1.5*W)+flag(x+1.5*W);
+    x+=RC[c].b*W;});
+  let nums='';for(let i=0;i<4;i++)nums+=`<text x="${4+i*W}" y="47" font-size="8" fill="var(--muted)">${i+1}</text>`;
+  return `<svg viewBox="0 0 ${8+4*W} 50" width="100%" style="max-width:170px" role="img" aria-label="${esc(rhText(k))}">${s}${nums}</svg>`;}
 function gradeSess(ss){
-  const mode=ss.mode;const acc=ss.ok/ss.n;
-  const nOpts=mode==="match"?0:mode==="hl"?2:(ss.fixOpts||EMODES[mode].levels[ss.level]).length;const chance=nOpts?1/nOpts:0;
+  const mode=ss.mode;const acc=mode==="pd"&&ss.slotN?ss.slotOk/ss.slotN:ss.ok/ss.n;
+  const nOpts=mode==="match"||mode==="mel"||mode==="mix"?0:mode==="hl"?2:mode==="rh"?4:(ss.fixOpts||EMODES[mode].levels[ss.level]).length;const chance=mode==="mix"?(ss.chs.length?ss.chs.reduce((a,b)=>a+b,0)/ss.chs.length:0):nOpts?1/nOpts:0;
   const norm=Math.max(0,(acc-chance)/(1-chance));const medT=median(ss.times);
-  const fast=mode==="match"?5:mode==="pr"?4:2.5,slow=mode==="match"?10:mode==="pr"?8:6;
+  const TT={match:[5,10],pr:[4,8],mel:[6,15],pd:[7,14],rh:[4,9],deg:[3,7],mix:[3.5,8]}[mode]||[2.5,6];const fast=TT[0],slow=TT[1];
   let g=norm*10;const notes=[];
   notes.push(`Tikslumas ${Math.round(acc*100)}%`+(chance?` (spėjant atsitiktinai būtų ~${Math.round(chance*100)}%, todėl jis perskaičiuojamas)`:"")+` → ${(norm*10).toFixed(1)} balo.`);
   if(medT>slow){g-=1;notes.push(`Atsakymai lėti (vid. ${medT.toFixed(1)} s, daugiau nei ${slow} s): −1.`);}
@@ -1037,19 +1141,22 @@ function histEar(m){
 }
 function renderEarTrain(){
   const v=document.getElementById("v-ear2");if(!v)return;const m=E.mode,def=EMODES[m],L=eLevel(m),ss=E.sess;
-  const head=`<div class="head"><span class="eyebrow">Klausos lavinimas${ss?` · ${def.t} · ${ss.fix?"taisymo sesija":(ss.level+1)+" lygis"}`:''}</span><h1>${ss?`<span id="eProg"></span>`:def.t}</h1>${ss?'':`<p class="muted">${def.d}</p>`}</div>`;
+  const head=`<div class="head"><span class="eyebrow">Klausos lavinimas${ss?` · ${def.t} · ${ss.mix?(E.q?EMODES[E.q.kind].t+", "+(eLevel(E.q.kind)+1)+" lygis":""):ss.fix?"taisymo sesija":(ss.level+1)+" lygis"}`:''}</span><h1>${ss?`<span id="eProg"></span>`:def.t}</h1>${ss?'':`<p class="muted">${def.d}</p>`}</div>`;
   if(!ss){
     const chips=EORDER.filter(k=>!(accOn()&&k==="match")).map(k=>`<button class="btn small" data-emode="${k}" ${tog(k===m)}>${EMODES[k].t}</button>`).join('');
     const lv=def.levels.map((_,i)=>`<button class="btn small" data-elevel="${i}" ${tog(i===L)}>${i+1}</button>`).join('');
+    const MX=m==="mix"?mixModes():[];
     const ln=[10,20].map(n=>`<button class="btn small" data-elen="${n}" ${tog(eSt().len===n)}>${n}</button>`).join('');
     v.innerHTML=head+`<div class="row" style="justify-content:flex-start">${chips}</div>
      ${E.last&&E.last.mode===m?resultHtml(E.last):''}
      <div class="theory" style="gap:10px">
-      <span class="eyebrow">Lygis · keičiamas automatiškai</span><div class="row" style="justify-content:flex-start">${lv}</div><span class="muted" style="font-size:.9rem">${L+1} lygis: ${esc(levelName(m,L))}</span>
+      ${m==="mix"?(MX.length?`<span class="eyebrow">Šiandien kartosite</span><span>${MX.map(k=>esc(EMODES[k].t)+" ("+(eLevel(k)+1)+" lygis)").join(", ")}</span>`:`<span class="muted">Mišrus kartojimas atsiras nuo 2 etapo: jame kartojamos ankstesnių etapų klausos užduotys.</span>`):`<span class="eyebrow">Lygis · keičiamas automatiškai</span><div class="row" style="justify-content:flex-start">${lv}</div><span class="muted" style="font-size:.9rem">${L+1} lygis: ${esc(levelName(m,L))}</span>`}
       ${m==="iv"?`<span class="eyebrow">Intervalų grojimas</span><div class="row" style="justify-content:flex-start">${[["up","Aukštyn"],["down","Žemyn"],["harm","Kartu"],["mix","Mišriai"]].map(([k,t])=>`<button class="btn small" data-istyle="${k}" ${tog(E.ivStyle===k)}>${t}</button>`).join('')}</div>`:''}
-      <span class="eyebrow">Klausimų sesijoje</span><div class="row" style="justify-content:flex-start">${ln}</div>
-      ${E.last&&E.last.mode===m?'':`<button class="btn primary" id="eStart">Pradėti sesiją</button>`}
-      ${m==="match"?'<span class="muted" style="font-size:.88rem">Šiai užduočiai reikia mikrofono.</span>':''}
+      ${m==="mix"?'':`<span class="eyebrow">Klausimų sesijoje</span><div class="row" style="justify-content:flex-start">${ln}</div>`}
+      ${m==="match"||m==="mel"?'':`<span class="eyebrow">Garsas</span><div class="row" style="justify-content:flex-start">${[["auto","Pagal instrumentą"],["guitar","Gitara"],["acc","Akordeonas"],["mix","Kaitalioti"]].map(([k,t])=>`<button class="btn small" data-etb="${k}" ${tog((S.earTimbre||"auto")===k)}>${t}</button>`).join('')}</div>`}
+      ${E.last&&E.last.mode===m||(m==="mix"&&!MX.length)?'':`<button class="btn primary" id="eStart">Pradėti sesiją</button>`}
+      ${def.mic?'<span class="muted" style="font-size:.88rem">Šiai užduočiai reikia mikrofono.</span>':''}
+      ${m==="mel"&&accOn()?'<span class="muted" style="font-size:.88rem">Pasirinkite vieno balso registrą, kad mikrofonas tiksliai girdėtų natas.</span>':''}
      </div>
      ${weakHtml(m)}${histEar(m)}
      <details class="other"><summary>Kaip lavinti klausą ir kaip vertinama</summary><div class="theory" style="border:0;padding:12px 0 0">
@@ -1061,13 +1168,20 @@ function renderEarTrain(){
   }
   const q=E.q;if(!q)return;
   let body;
-  if(m==="match"){
+  if(q.kind==="mel"){const f=q.notes[0];
+    body=`<div class="metro"><button class="btn primary play" id="ePlay">▶ Klausyti melodijos</button><div class="mdots" id="eMel">${melDots(q)}</div>
+     <span class="muted" style="font-size:.9rem;text-align:center">Pirma nata: <b>${NOTES[f%12]}</b>${accOn()?'':` (${posText(f)})`}. Toliau ieškokite patys.</span>
+     <span class="heard" id="eHeard">Klausau…</span><div class="efb" id="eFb"></div>
+     <div class="row"><button class="btn small" id="eHint">Kita nata</button><button class="btn small" id="eSkip">Nežinau</button><button class="btn small" id="eNext" hidden>Kitas klausimas</button><button class="btn small" id="eStop">Baigti sesiją</button></div>
+     <p class="muted" style="font-size:.88rem;text-align:center">Pirmiausia melodiją tyliai padainuokite. Tada grokite natas po vieną, leisdami kiekvienai skambėti. Tinka bet kuri oktava.</p></div>`;
+  }else if(q.kind==="match"){
     body=`<div class="metro"><button class="btn primary play" id="ePlay">▶ Klausyti natos</button><span class="heard" id="eHeard">Klausau…</span><div class="efb" id="eFb"></div>
      <div class="row"><button class="btn small" id="eHint">Parodyti, kur</button><button class="btn small" id="eSkip">Nežinau, kita nata</button><button class="btn small" id="eStop">Baigti sesiją</button></div>
      <p class="muted" style="font-size:.88rem;text-align:center">Pirmiausia pabandykite natą padainuoti. Tada grokite bet kurią stygą: programėlė pasakys, ieškoti aukščiau ar žemiau.${E.sess&&E.sess.level<2?" Tinka ir ta pati nata kitoje oktavoje.":""}</p></div>`;
   }else{
     body=`<div class="metro"><button class="btn primary play" id="ePlay">▶ Klausyti dar kartą</button>
-     <div class="eopts">${q.opts.map(k=>`<button class="btn eopt" data-eans="${k}">${optLabel(m,k)}</button>`).join('')}</div>
+     ${q.kind==="pd"?`<div class="mdots" id="ePd">${pdSlots(q)}</div>`:''}
+     <div class="eopts ${q.kind==="pd"||q.kind==="deg"?'e3':''}">${q.opts.map(k=>`<button class="btn eopt" data-eans="${k}">${optLabel(q.kind,k)}</button>`).join('')}</div>
      <div class="efb" id="eFb"></div><div class="row"><button class="btn small" id="eNext" hidden>Kitas klausimas</button><button class="btn small" id="eStop">Baigti sesiją</button></div></div>`;
   }
   v.innerHTML=head+body;paintProg();
@@ -1083,6 +1197,9 @@ function earTrainClick(t){
   if(t.dataset.eans){answer(t.dataset.eans);return true;}
   if(t.id==="ePlay"){const d=playQ();if(E.sess&&!E.answered)E.sess.replays++;E.ignoreUntil=performance.now()+d*1000+250;return true;}
   if(t.id==="eNext"){nextQ(true);return true;}
+  if(t.dataset.etb){S.earTimbre=t.dataset.etb;save();renderEarTrain();return true;}
+  if(t.id==="eHint"&&E.q&&E.q.kind==="mel"){const q=E.q;if(!E.answered&&q.pos<q.notes.length){q.hinted=true;const n=q.notes[q.pos];const fb=document.getElementById("eFb");if(fb){fb.className="efb";fb.innerHTML=`Kita nata: <b>${NOTES[n%12]}</b>${accOn()?'':` (${posText(n)})`}.`;}}return true;}
+  if(t.id==="eSkip"&&E.q&&E.q.kind==="mel"){melDone(true);return true;}
   if(t.id==="eHint"){const q=E.q;if(q&&q.kind==="match"&&!E.answered){q.hinted=true;const fb=document.getElementById("eFb");if(fb){fb.className="efb";fb.innerHTML=`Nata <b>${q.ans}</b>: ${posText(q.note)}. Sugrokite ją.`;}}return true;}
   if(t.id==="eSkip"){const ss=E.sess;const q=E.q;if(ss&&q&&!E.answered){E.answered=true;ss.i++;ss.times.push(Math.max(0,(performance.now()-E.mmT0)/1000));record("match",NOTES[q.note%12],false);const key="Nerasta "+q.ans;ss.conf[key]=(ss.conf[key]||0)+1;const fb=document.getElementById("eFb");if(fb){fb.className="efb bad";fb.innerHTML=`Tai buvo <b>${q.ans}</b>: ${posText(q.note)}.`;}paintProg();setTimeout(()=>{if(E.q===q&&E.sess===ss)nextQ(true);},2500);return true;}nextQ(true);return true;}
   if(t.id==="eStop"){endSess();return true;}
@@ -1487,6 +1604,7 @@ function recs(){
       else if(last.grade>=6)t=`„${nm}“: paskutinė sesija ${last.grade}/10. 2 sesijos ${L+1} lygyje. Surinkus 9 balus, lygis pakils automatiškai.`;
       else t=`„${nm}“: paskutinė sesija ${last.grade}/10. Pakartokite ${L+1} lygį 2 kartus, prieš atsakydami tyliai padainuokite.`;}
     out.push({k:"Klausa",t,act:`<button class="btn small" data-eartr="${m}">Atidaryti</button>`});}
+  if(mixModes().length&&!(S.earHist||[]).some(x=>x.mode==="mix"&&x.d===today))out.push({k:"Klausos kartojimas",t:"8 klausimai iš ankstesnių etapų užduočių, dažniau iš silpniausių: "+mixModes().map(k=>EMODES[k].t).join(", ")+".",act:`<button class="btn small" data-earsess="mix">Pradėti</button>`});
   // grifo natos
   const TH=S.trHist||[];
   {const td=TH.filter(x=>x.d===today);
@@ -1525,17 +1643,17 @@ function weakItems(m){
 }
 function topConf(m){return Object.entries(eConf(m)).filter(([k,v])=>v>=2).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({a:k.split("|")[0],b:k.split("|")[1],v}));}
 function fixSet(m){
-  if(m==="hl"||m==="match")return null;
+  if(m==="hl"||m==="match"||m==="mel"||m==="rh"||m==="mix")return null;
   const set=new Set();weakItems(m).slice(0,2).forEach(w=>set.add(w.k));
   topConf(m).slice(0,2).forEach(c=>{set.add(c.a);set.add(c.b);});
-  const all=m==="iv"?Object.keys(IV):m==="ch"?Object.keys(CH):Object.keys(PR);
+  const all=m==="iv"?Object.keys(IV):m==="ch"?Object.keys(CH):m==="deg"?["1","2","3","4","5","6","7"]:m==="pd"?Object.keys(PDN):Object.keys(PR);
   const arr=[...set].filter(k=>all.includes(k)).slice(0,4);
   if(arr.length<2)return null;return arr;
 }
-function fixAvailable(m){if(m==="hl")return weakItems("hl").some(w=>/\d/.test(w.k));if(m==="match")return weakItems("match").length>0;return !!fixSet(m);}
+function fixAvailable(m){if(m==="mel"||m==="rh"||m==="mix")return false;if(m==="hl")return weakItems("hl").some(w=>/\d/.test(w.k));if(m==="match")return weakItems("match").length>0;return !!fixSet(m);}
 function weakHtml(m){
   const W=weakItems(m).slice(0,4),C=topConf(m).slice(0,3);if(!W.length&&!C.length)return '';
-  const nm=k=>m==="ch"&&CH[k]?CH[k][1]:m==="iv"&&IV[k]?k+" ("+IV[k][1]+")":m==="hl"?hlName(k):k;
+  const nm=k=>m==="ch"&&CH[k]?CH[k][1]:m==="iv"&&IV[k]?k+" ("+IV[k][1]+")":m==="hl"?hlName(k):m==="deg"&&SOLF[k-1]?k+" ("+SOLF[k-1]+")":k;
   return `<div class="theory" style="gap:8px"><h3>Silpnos vietos</h3>
    ${W.length?`<p>${W.map(w=>`${esc(nm(w.k))}: <b>${Math.round(100*w.ok/w.n)}%</b> teisingai`).join(" · ")}</p>`:''}
    ${C.length?`<p class="muted">Dažniausiai painiojate: ${C.map(c=>`${esc(nm(c.a))} palaikote ${esc(nm(c.b))} (${c.v} k.)`).join("; ")}</p>`:''}
@@ -1601,11 +1719,11 @@ function scClick(t){
 function scButtons(ex){const pair=[...new Set(chgPair(ex))].filter(c=>VOICING[c]);return `<span class="eyebrow">Akordo patikra po stygą</span><div class="row">${pair.map(c=>{const w=worstMiss(c);return `<button class="btn small" data-scgo="${c}" data-scx="${ex.id}">${chName(c)}${w?` · dažnai neskamba ${w.n}`:''}</button>`;}).join('')}</div>`;}
 
 function earTodayHtml(ex){
-  const today=todayStr();const modes=[ex.eartr].concat(ex.eartr2?[ex.eartr2]:[]);
-  return `<div class="drill">${modes.map(m=>{const H=(S.earHist||[]).filter(x=>x.mode===m&&x.d===today);
-    return `<div class="stack" style="gap:6px;width:100%;align-items:center"><span class="eyebrow">${H.length?'✓ ':''}${EMODES[m].t} · ${eLevel(m)+1} lygis</span>
+  const today=todayStr();const modes=earModesOf(ex);const mx=mixModes().length?["mix"]:[];
+  return `<div class="drill">${modes.concat(mx).map(m=>{const H=(S.earHist||[]).filter(x=>x.mode===m&&x.d===today);
+    return `<div class="stack" style="gap:6px;width:100%;align-items:center"><span class="eyebrow">${H.length?'✓ ':''}${m==="mix"?'Papildomai · '+EMODES[m].t:EMODES[m].t+' · '+(eLevel(m)+1)+' lygis'}</span>
      ${H.length?`<span class="muted" style="font-size:.9rem">Šiandien: ${H.map(x=>`<b>${x.grade}</b>/10`).join(", ")}</span>`:''}
-     <button class="btn ${m===ex.eartr?'primary':''}" data-earsess="${m}" data-exid="${ex.id}">${H.length?'Dar viena sesija':'Pradėti sesiją'} (${eSt().len} klausimų)</button></div>`;}).join('')}
+     <button class="btn ${m===modes[0]?'primary':''}" data-earsess="${m}" data-exid="${ex.id}">${H.length?'Dar viena sesija':'Pradėti sesiją'} (${m==="mix"?8:eSt().len} klausimų)</button>${m==="mix"?'<span class="muted" style="font-size:.85rem;text-align:center">Ankstesnių etapų užduotys, dažniau tos, kuriose klystate. Neprivaloma, bet padeda neužmiršti.</span>':''}</div>`;}).join('')}
    <span class="muted" style="font-size:.85rem">Sesija atsidarys „Klausa“ skiltyje. ${modes.length>1?'Pratimas bus pažymėtas atliktu, kai šiandien atliksite abi užduotis.':'Ją baigus, pratimas bus pažymėtas atliktu.'}</span></div>`;
 }
 
@@ -2136,10 +2254,10 @@ DAYS.push(
  {m:{octave:4,caged:5,triads:4,majpenta:4,song:7,notesd:4,eartr:3},odd:["octave","triads","eartr"],even:["majpenta","notesd","rev"]},
  {m:{bendvib:4,boxes:5,bluesc:4,solo:6,callresp:4,song:6,notesd:4,eartr:3},odd:["bendvib","bluesc","eartr"],even:["callresp","notesd","rev"]},
  {m:{modes:5,chordmel:6,arrange:5,rep:6,song:6,eartr:3,notesd:4},odd:["modes","eartr","notesd"],even:["arrange","rev"]});
-[["pr","Klausa: progresijos",3,"I–IV–V ir I–V–vi–IV atpažinimas: roko dainos dažniausiai laikosi tų pačių progresijų."],
- ["iv","Klausa: intervalai",3,"Intervalai aukštyn ir žemyn: padeda rasti melodiją grife pagal oktavų ir kitas formas."],
- ["ch","Klausa: akordų rūšys",3,"Majoras, minoras ir septakordai: solo frazes baikite ant akordo natų, todėl svarbu girdėti akordo rūšį."],
- ["pr","Klausa: progresijos",3,"Progresijų atpažinimas, kad dainas savo repertuarui išmoktumėte iš klausos."]].forEach((x,i)=>{PHASES[6+i].ex.push({id:"eartr",n:x[1],m:x[2],h:x[3],eartr:x[0]});});
+[["rh","Klausa: ritmas ir roko progresijos",3,"Rifai remiasi ritmu: ritmo diktantas su pauzėmis ir sinkopėmis. Tada progresijų diktantas, nes roko dainos laikosi tų pačių I, IV, V, vi.","pd"],
+ ["ch","Klausa: akordai su apvertimais ir laipsniai",3,"Triados skirtingose grifo vietose skamba apverstos: atpažinkite akordo rūšį bet kokiu apvertimu. Tada laipsniai tonacijoje.","deg"],
+ ["mel","Klausa: frazės ir intervalai",3,"Klausimas ir atsakymas: išgirdę frazę, atkartokite ją gitara. Intervalus treniruokite „Kartu“ arba „Mišriai“.","iv"],
+ ["pd","Klausa: minorinės progresijos ir melodijos",3,"Progresijų diktantas su V7 ir minorinėmis tonacijomis, ilgesnės melodijos: viskas, ko reikia savam repertuarui iš klausos.","mel"]].forEach((x,i)=>{PHASES[6+i].ex.push({id:"eartr",n:x[1],m:x[2],h:x[3],eartr:x[0],eartr2:x[4]});});
 SONGS.push(
  {n:"Daina: Rockin' in the Free World (Neil Young)",bpm:80,seq:["Em","D","C","C"],h:"Posmas: Em – D – C (C 2 taktai). Grokite ir power akordais: E5 (6 st. 0 sk.), D5 (5 st. 5 sk.), C5 (5 st. 3 sk.) su palm mute."},
  {n:"Daina: Brown Eyed Girl (Van Morrison)",bpm:75,seq:["G","C","G","D"],h:"G – C – G – D visą posmą. Įžangos melodiją galima sugalvoti iš G majoro pentatonikos, o trigarsiais 3, 2, 1 stygose skamba visai kaip įraše."},
@@ -2267,7 +2385,7 @@ const ACC=[
   {id:"song",n:"Daina",m:6,bpm:70,song:true,opts:[
     {n:"Odė džiaugsmui",h:"Dešine C pozicijoje: E E F G | G F E D | C C D E | E· D D | E E F G | G F E D | C C D E | D· C C. Pirmiausia tik dešine. Kai skamba be sustojimų, pridėkite C bosą kiekvieno takto pradžioje."},
     {n:"Mirk, mirk, žvaigždute",h:"C C G G | A A G – | F F E E | D D C – | G G F F | E E D – | G G F F | E E D – | C C G G | A A G – | F F E E | D D C –. A pasiekite 5 pirštu, G tada groja 4 pirštas."}]},
-  {id:"ear",n:"Klausa: aukščiau ar žemiau",m:2,ear:"hl",h:"Tas pats klausos treniruoklis kaip gitaroje. Klausa bendra abiem instrumentams."}],
+  {id:"ear",n:"Klausa: aukščiau ar žemiau ir ritmas",m:2,ear:"hl",eartr2:"rh",h:"Aukščiau ar žemiau, tada ritmo diktantas. Klausa bendra abiem instrumentams."}],
  goals:[{t:"Dumplių lygumas: bent 7 balai",k:"bel",min:7},{t:"Natos C–G: vidutiniškai iki 3 s be klaidų",k:"kn",max:3},{t:"„Um-pa“ C su metronomu 60 bpm 8 taktus nesustodamas",k:"self"},{t:"Daina dešine ranka nuo pradžios iki galo be sustojimų",k:"self"}]},
 
 {title:"C dur gama ir C, G7, F bosai",
@@ -2322,7 +2440,7 @@ const ACC=[
   {id:"song",n:"Daina",m:7,bpm:90,song:true,opts:[
     {n:"Oh! Susanna (F)",h:"F G A C C D C A F G A A G F G – (F, C7) | F G A C C D C A F G A A G G F – (F, C7, F). Kaire polka: F ir C7 staccato."},
     {n:"Polka pagal savo pasirinkimą",h:"Raskite paprastos polkos natas (pvz. „Rosamunde“) F arba C tonacijoje. Iš pradžių tik pirmos 8 taktų."}]},
-  {id:"ear",n:"Klausa: akordų rūšys ir septakordai",m:2,ear:"ch",h:"Tęsiate nuo pasiekto lygio. Septakordas skamba kaip akordeono 7 eilė: „nori“ pereiti į kitą akordą."}],
+  {id:"ear",n:"Klausa: laipsniai ir septakordai",m:2,ear:"deg",eartr2:"ch",h:"Laipsniai tonacijoje: po kadencijos išgirsite natą ir pasakysite jos laipsnį. Tada akordų rūšys: septakordas skamba kaip akordeono 7 eilė."}],
  goals:[{t:"Dumplių lygumas: bent 8 balai, 6 tvaksnių judesiu",k:"bel",min:8,lv:1},{t:"Natos su B♭: vidutiniškai iki 2 s be klaidų",k:"kn",max:2},{t:"Polka 90 bpm su staccato bosais 16 taktų",k:"self"},{t:"F dur gama 80 bpm legato ir staccato",k:"self"}]},
 
 {title:"Registrai, tremolo ir a moll",
@@ -2340,7 +2458,7 @@ const ACC=[
   {id:"song",n:"Daina",m:7,bpm:80,song:true,opts:[
     {n:"Minorinis valsas",h:"Kaire Am – Dm – E7 – Am valsu, dešine melodija iš a moll natų. Pradėkite nuo A C E | D – – | B D E | A – –."},
     {n:"„Dunojaus bangos“ (supaprastinta)",h:"Raskite supaprastintas natas pradedantiesiems. Pirmiausia tik pirmoji 16 taktų dalis, kaire valsas."}]},
-  {id:"ear",n:"Klausa: progresijos",m:2,ear:"pr",h:"Atpažinkite I–IV–V ir I–V–vi–IV. Tai raktas į akompanavimą iš klausos kitame etape."}],
+  {id:"ear",n:"Klausa: progresijos",m:2,ear:"pd",h:"Progresijų diktantas: kiekvieną akordą (I, IV, V, vi) atpažinkite atskirai. Tai raktas į akompanavimą iš klausos kitame etape."}],
  goals:[{t:"Dumplių lygumas: bent 8 balai, 8 tvaksnių judesiu",k:"bel",min:8,lv:2},{t:"Natos su G#: vidutiniškai iki 2 s be klaidų",k:"kn",max:2},{t:"Harmoninė a moll 80 bpm be klaidų",k:"self"},{t:"Valsas Am–Dm–E7 80 bpm 16 taktų nesustodamas",k:"self"}]},
 
 {title:"Akompanimentas ir savarankiškumas",
@@ -2357,7 +2475,7 @@ const ACC=[
   {id:"song",n:"Daina iš klausos",m:8,song:true,opts:[
     {n:"Su gimtadieniu",h:"Išmokite iš klausos C dur. Užuomina: pirmos natos G G A G C B. Akordai C, G7 ir F."},
     {n:"Pasirinkta daina",h:"Pasirinkite dainą, kurią mėgstate. Raskite melodiją dešine, tada akordus iš I, IV, V7, vi."}]},
-  {id:"ear",n:"Klausa: progresijos",m:2,ear:"pr",h:"Progresijų atpažinimas, kad akompanimentą rastumėte iš klausos."}],
+  {id:"ear",n:"Klausa: melodijos ir progresijos",m:2,ear:"mel",eartr2:"pd",h:"Melodinis diktantas: atkartokite melodiją dešine ranka, mikrofonas tikrins (pasirinkite vieno balso registrą). Tada progresijų diktantas."}],
  goals:[{t:"Visos 12 natų: vidutiniškai iki 2 s be klaidų",k:"kn",max:2},{t:"Dainą akompanuoju 3 tonacijose (C, G, D)",k:"self"},{t:"Bent vieną dainą išmokau iš klausos",k:"self"},{t:"3 dainas groju nuo pradžios iki galo",k:"self"}]}
 ];
 /* papildymai 2026-12-11: puošmenos, tercinė eilė, bosų pasažai ir naujos dainos */
@@ -2383,7 +2501,7 @@ ACC.push(
   {id:"song",n:"Daina",m:7,bpm:90,song:true,opts:[
     {n:"Juodos akys (rusų romansas)",h:"d moll: akordai Dm, Gm ir A7. Melodijos natas raskite internete arba iš klausos. Kaire pradžioje „um-pa“, vėliau tango ritmu."},
     {n:"Savo tango e moll",h:"Kaire Em – Am – B7 – Em tango ritmu, dešine melodija iš e moll natų su punktyrinėmis natomis (ta—a ta). Pradėkite nuo E – – D# | E – G – | F# – E – | D# – – –."}]},
-  {id:"ear",n:"Klausa: akordų rūšys",m:2,ear:"ch",h:"Majoras, minoras ir septakordai: minorinėse tonacijose V7 akordas yra majorinis, o tai lengva išgirsti."}],
+  {id:"ear",n:"Klausa: akordų rūšys",m:2,ear:"ch",eartr2:"rh",h:"Majoras, minoras ir septakordai (minorinėse tonacijose V7 yra majorinis). Tada ritmo diktantas: tango ritmai su taškuota ketvirtine."}],
  goals:[{t:"Dumplių lygumas: bent 8 balai, 8 tvaksnių judesiu",k:"bel",min:8,lv:2},{t:"Visos 12 natų: vidutiniškai iki 1,8 s be klaidų",k:"kn",max:1.8},{t:"Harmoninė d moll ir e moll 80 bpm aukštyn ir žemyn be klaidų",k:"self"},{t:"Tango Em–Am–B7 90 bpm 16 taktų nesustodamas",k:"self"}]},
 {title:"B♭ dur, II–V–I ir musette valsas",
  focus:"Bemolinės tonacijos, svarbiausia džiazo ir estrados progresija ir prancūziškas valsas.",
@@ -2400,7 +2518,7 @@ ACC.push(
   {id:"song",n:"Daina",m:7,bpm:90,song:true,opts:[
     {n:"Čiuožėjų valsas (É. Waldteufel, supaprastinta)",h:"Raskite supaprastintas natas pradedantiesiems (dažniausiai C arba F dur). Pirmiausia tik pirmoji 16 taktų dalis. Kaire valsas su kintamu bosu, registras musette."},
     {n:"Savo musette valsas",h:"Kaire C – Am – Dm – G7 valsu su kintamu bosu, po 2 taktus kiekvienam. Dešine rišli melodija iš C dur natų, frazės po 4 taktus. Registras musette."}]},
-  {id:"ear",n:"Klausa: akordų rūšys",m:2,ear:"ch",h:"Septakordai ir sumažinti akordai: išmokite juos atpažinti iš įtampos."}],
+  {id:"ear",n:"Klausa: akordų rūšys",m:2,ear:"ch",eartr2:"pd",h:"Septakordai ir sumažinti akordai: atpažinkite juos iš įtampos. Tada progresijų diktantas su ii ir V7."}],
  goals:[{t:"Dumplių lygumas: bent 9 balai, 8 tvaksnių judesiu",k:"bel",min:9,lv:2},{t:"B♭ dur gama 80 bpm aukštyn ir žemyn be klaidų",k:"self"},{t:"II–V–I C, F ir B♭ tonacijose 90 bpm",k:"self"},{t:"Musette valsas 32 taktus nesustodamas",k:"self"}]},
 {title:"Svingas, septakordų spalvos ir puošmenos",
  focus:"Džiazinis ritmas, švelnios maj7 ir m7 spalvos kairėje ir gyvesnė melodija.",
@@ -2417,7 +2535,7 @@ ACC.push(
   {id:"song",n:"Daina",m:7,bpm:100,song:true,opts:[
     {n:"When the Saints (svingas)",h:"Ta pati melodija kaip 2 etape, bet svingo ritmu ir su akcentais dumplėmis ant 2 ir 4. Kaire C, F ir G7, pabaigoje Dm7 – G7 – C."},
     {n:"Savo svingas ant ii–V–I",h:"Kaire Dm7 – G7 – Cmaj7 – Cmaj7 ratu, dešine improvizuokite C dur natomis svingo aštuntinėmis. Bent vienas mordentas kiekvienoje frazėje."}]},
-  {id:"ear",n:"Klausa: maj7 ir m7",m:2,ear:"ch",h:"Aukščiausiuose lygiuose skiriami 7, maj7 ir m7: tie patys akordai, kuriuos dabar sudedate kaire ranka."}],
+  {id:"ear",n:"Klausa: maj7 ir m7",m:2,ear:"ch",eartr2:"deg",h:"Aukščiausiuose lygiuose skiriami 7, maj7 ir m7, tie patys akordai, kuriuos sudedate kaire ranka. Tada laipsniai tonacijoje puošmenoms iš klausos."}],
  goals:[{t:"Dumplių lygumas: bent 9 balai, 8 tvaksnių judesiu",k:"bel",min:9,lv:2},{t:"Trelė 2–3 pirštais tolygiai 4 tvaksnius 80 bpm",k:"self"},{t:"Dm7–G7–Cmaj7 kairės kombinacijomis 90 bpm",k:"self"},{t:"Svingo melodija 16 taktų su akcentais dumplėmis",k:"self"}]},
 {title:"Natos, aranžuotė ir repertuaras",
  focus:"Grojame iš natų, kuriame savo aranžuotes ir kaupiame repertuarą ilgam.",
@@ -2434,7 +2552,7 @@ ACC.push(
   {id:"song",n:"Daina",m:7,song:true,opts:[
     {n:"Lietuvių liaudies daina pasirinktinai",h:"Pasirinkite liaudies dainą (pvz. „Kur giria žaliuoja“ ar „Oi, toli toli“), raskite jos natas ir išmokite iš natų. Akordus parinkite iš I, IV, V7 ir vi."},
     {n:"Repertuaro kūrinys",h:"Iš savo 10 kūrinių sąrašo pagrokite 2–3 nuo pradžios iki galo be sustojimų. Kitą dieną kitus, kol apeisite visus."}]},
-  {id:"ear",n:"Klausa: progresijos",m:2,ear:"pr",h:"Progresijų atpažinimas, kad naujus kūrinius akompanuotumėte iš klausos."}],
+  {id:"ear",n:"Klausa: progresijos",m:2,ear:"pd",eartr2:"mel",h:"Progresijų diktantas su minorinėmis tonacijomis ir melodinis diktantas, kad naujus kūrinius išmoktumėte iš klausos."}],
  goals:[{t:"Visos 12 natų: vidutiniškai iki 1,5 s be klaidų",k:"kn",max:1.5},{t:"Iš natų perskaitau ir sugroju 8 taktų melodiją per 5 minutes",k:"self"},{t:"Turiu 10 kūrinių repertuarą ir bet kurį groju be sustojimų",k:"self"},{t:"Įrašiau savo aranžuotą kūrinį nuo pradžios iki galo",k:"self"}]});
 ACC.forEach(p=>p.ex.unshift({id:"lesson",n:"Dienos teorija",m:2,lessonA:true,h:"Viena trumpa etapo teorijos pamoka per dieną. Perskaitykite ir iškart išbandykite su akordeonu."}));
 function accLessons(ph){return ACC[ph].theory.split(/(?=<h3>)/).map(x=>x.trim()).filter(x=>x.startsWith("<h3>"));}
@@ -2598,7 +2716,7 @@ function accToday(){const v=document.getElementById("v-today");const A=A_();cons
      ${ex.bel?`<div class="drill" data-akbox="bel:today">${belHtml(ex,"today")}</div>`:''}
      ${ex.kn?`<div class="drill" data-akbox="kn:today">${knHtml("today")}</div>`:''}
      ${ex.song&&ex.opts&&ex.opts.length>1?`<div class="row" style="justify-content:flex-start"><span class="eyebrow" style="align-self:center">Daina:</span>${ACC[A.phase].ex.find(e=>e.id===ex.id).opts.map((o,k)=>`<button class="btn small" data-aksong="${k}" ${tog(o.n===ex.songN)}>${esc(o.n)}</button>`).join('')}</div>`:''}
-     ${ex.ear?`<div class="row" style="justify-content:flex-start"><button class="btn small primary" data-earsess="${ex.ear}" data-exid="${ex.id}">Pradėti klausos sesiją</button></div>`:''}
+     ${ex.ear?earTodayHtml(ex):''}
      ${d&&ex.bpm&&!ex.bel?(rated.includes(accAdjKey(ex.id))?`<span class="muted" style="font-size:.85rem">Įvertinta šiandien. Tempas rytojui: ${ex.bpm} bpm.</span>`:`<div class="stack" style="gap:6px"><span class="eyebrow">Kaip sekėsi ${ex.bpm} bpm tempu?</span><div class="row" style="justify-content:flex-start"><button class="btn small" data-akrate="${ex.id}:5">Lengva: +5 bpm</button><button class="btn small" data-akrate="${ex.id}:0">Tinka</button><button class="btn small" data-akrate="${ex.id}:-5">Sunku: −5 bpm</button></div></div>`):''}
      <div class="row" style="justify-content:flex-start">${ex.bpm?`<button class="btn small" data-mwt="1" aria-pressed="${S.metroWithTimer!==false}">Metronomas su laikmačiu: ${S.metroWithTimer!==false?'įjungtas':'išjungtas'}</button><button class="btn small" data-metro="${ex.bpm}">Atidaryti metronomą</button>`:''}<button class="btn small" data-toggle="${ex.id}">${d?'Pažymėti neatliktu':'Pažymėti atliktu'}</button></div>
      </div></details>`;});
@@ -2679,7 +2797,7 @@ function bkFile(file){const r=new FileReader();r.onload=()=>{try{const d=JSON.pa
 try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 function renderAll(){accNav();renderToday();renderGoals();renderTheory();renderMetro();if(!P.round)renderEar();renderEarTrain();renderCal();}
 function render(){renderAll();}
-const APP_V="2026-12-11b";
+const APP_V="2026-12-11c";
 async function checkUpdate(manual){try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const t=await r.text();const m=t.match(/const APP_V="([^"]+)"/);
   if(manual){if(!m)throw 0;if(m[1]===APP_V){toast("Jau naujausia versija ("+APP_V+").");return;}toast("Rasta nauja versija "+m[1]+".");}
   if(m&&m[1]!==APP_V&&!document.getElementById("updBar")){const d=document.createElement("div");d.id="updBar";d.className="note";d.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between";
