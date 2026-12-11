@@ -128,6 +128,7 @@ nav.tabs button[aria-selected="true"]{color:var(--accent)}
 .target.ok{color:var(--done);transform:scale(1.15)}
 .strlabel{font-family:var(--f-display);font-size:1.5rem;font-weight:700;color:var(--brass)}
 .heard{font-weight:700;min-height:1.5em;color:var(--muted)}.heard.good{color:var(--done)}.heard.bad{color:var(--warn)}
+.tmeter{position:relative;width:100%;max-width:340px;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--line) 42%,var(--brass-soft) 42%,var(--brass-soft) 58%,var(--line) 58%);margin:6px 0}.tmeter i{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--muted)}.tmeter b{position:absolute;top:-5px;width:8px;height:22px;margin-left:-4px;border-radius:4px;background:var(--warn);opacity:0;left:50%;transition:left .12s}.tmeter b.ok{background:var(--done)}
 .wrongtag{font-weight:700;color:var(--warn)}
 .hm-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 table.hm{border-collapse:collapse;font-family:var(--f-mono);font-size:.72rem;width:100%;min-width:420px}
@@ -585,14 +586,29 @@ function busOff(st){if(st.bus){try{st.bus.disconnect();}catch(e){}st.bus=null;}}
 function vizStop(st){if(st.vraf)cancelAnimationFrame(st.vraf);st.vraf=0;st.vq=[];}
 function mDots(b){document.querySelectorAll("#beats i").forEach((d,i)=>d.classList.toggle("on",i===b));}
 
-/* derintuvas: rodo artimiausią atvirą stygą ir nuokrypį centais */
-const TUN={on:false,h:[]};
-function tunHtml(){return `<button class="btn ${TUN.on?'primary':''}" id="tunGo" style="align-self:flex-start">${TUN.on?'Sustabdyti derintuvą':'Įjungti derintuvą'}</button><span class="heard" id="tunOut">${TUN.on?'Užgaukite vieną atvirą stygą…':''}</span>`;}
+/* derintuvas: rodo artimiausią atvirą stygą ir nuokrypį centais. Imama kelių kadrų mediana; pirmos 0,12 s po užgavimo
+   praleidžiamos (tada styga skamba kiek aukščiau). Styga nustatoma užgavimo pradžioje ir laikoma, kol skamba,
+   todėl aukščio nustatymo oktavos klaida jos nepakeičia */
+const TUN={on:false,h:[],s:0,t0:0,last:0};
+function tunHtml(){return `<button class="btn ${TUN.on?'primary':''}" id="tunGo" style="align-self:flex-start">${TUN.on?'Sustabdyti derintuvą':'Įjungti derintuvą'}</button>${TUN.on?'<div class="tmeter" id="tunMeter" aria-hidden="true"><i></i><b></b></div>':''}<span class="heard" id="tunOut">${TUN.on?'Užgaukite vieną atvirą stygą…':''}</span>`;}
 function paintTun(){const b=document.getElementById("tunBox");if(b)b.innerHTML=tunHtml();}
-async function tunToggle(){if(TUN.on){TUN.on=false;micOff();paintTun();return;}releaseMic();if(M.running)stopM();if(!(await micOn()))return;TUN.on=true;TUN.h=[];paintTun();}
-function tunFrame(f){const el=document.getElementById("tunOut");if(!el||f<0)return;TUN.h.push(f);if(TUN.h.length>5)TUN.h.shift();const m=median(TUN.h);const x=12*Math.log2(m/440)+69;let best=6,bd=99;for(const k in STR_MIDI){const d=Math.abs(x-STR_MIDI[k]);if(d<bd){bd=d;best=+k;}}
-  const c=Math.round((x-STR_MIDI[best])*100);const nm=NOTES[STR_MIDI[best]%12];el.className="heard "+(Math.abs(c)<=8?"good":"bad");
-  el.textContent=Math.abs(c)>250?`Girdžiu ${noteFromFreq(m).name}: per toli nuo atvirų stygų natų`:`${best} styga (${nm}): `+(Math.abs(c)<=8?"suderinta ✓":c>0?`+${c} centų, per aukštai, atleiskite`:`${c} centų, per žemai, patempkite`);}
+async function tunToggle(){if(TUN.on){TUN.on=false;micOff();paintTun();return;}releaseMic();if(M.running)stopM();if(!(await micOn()))return;Object.assign(TUN,{on:true,h:[],s:0,t0:0,last:0});paintTun();}
+function tunNear(x){let best=0,bd=99;for(const k in STR_MIDI){const d=Math.abs(x-STR_MIDI[k]);if(d<bd){bd=d;best=+k;}}return [best,bd];}
+/* stygą spėja kiekvienas rodmuo atskirai (su oktavos pataisa), laimi dažniausia */
+function tunStr(x){let [b,bd]=tunNear(x);if(bd>1.5){const lo=tunNear(x-12),hi=tunNear(x+12);if(lo[1]<0.6){b=lo[0];bd=lo[1];}else if(hi[1]<0.6){b=hi[0];bd=hi[1];}}return bd<=2.5?b:0;}
+/* oktava aukščiau ar žemiau išgirstas rodmuo perkeliamas prie stygos natos, kitaip mediana tarp dviejų oktavų būtų beprasmė */
+function tunFold(x,p){const d=x-p;return Math.abs(d-12)<1.5?x-12:Math.abs(d+12)<1.5?x+12:x;}
+function tunFrame(f){const el=document.getElementById("tunOut");if(!el)return;const now=performance.now();
+  if(f<0){if(TUN.last&&now-TUN.last>300){TUN.h=[];TUN.s=0;TUN.t0=0;TUN.last=0;}return;}
+  if(!TUN.t0)TUN.t0=now;TUN.last=now;TUN.h.push({t:now,x:12*Math.log2(f/440)+69});TUN.h=TUN.h.filter(o=>now-o.t<350);
+  const xs=TUN.h.filter(o=>o.t-TUN.t0>=120).map(o=>o.x);if(xs.length<2)return;let s=TUN.s;
+  if(s&&Math.abs(median(xs.map(x=>tunFold(x,STR_MIDI[s])))-STR_MIDI[s])>=1.5)s=0;
+  if(!s){const c={};let bc=0;for(const x of xs){const b=tunStr(x);c[b]=(c[b]||0)+1;}for(const k in c)if(c[k]>bc||(c[k]===bc&&+k&&!s)){bc=c[k];s=+k;}}
+  TUN.s=s;const mt=document.getElementById("tunMeter"),mk=mt&&mt.querySelector("b");
+  if(!s){el.className="heard bad";el.textContent=`Girdžiu ${noteFromFreq(440*Math.pow(2,(median(xs)-69)/12)).name}: per toli nuo atvirų stygų natų`;if(mk)mk.style.opacity=0;return;}
+  const m=median(xs.map(x=>tunFold(x,STR_MIDI[s]))),c=Math.round((m-STR_MIDI[s])*100),nm=NOTES[STR_MIDI[s]%12],ok=Math.abs(c)<=8;el.className="heard "+(ok?"good":"bad");
+  el.textContent=`${s} styga (${nm}): `+(ok?"suderinta ✓":c>0?`+${c} centų, per aukštai, atleiskite`:`${c} centų, per žemai, patempkite`);
+  if(mk){mk.style.opacity=1;mk.style.left=(50+Math.max(-50,Math.min(50,c)))+"%";mk.className=ok?"ok":"";}}
 function renderMetro(){
   const v=document.getElementById("v-metro");
   v.innerHTML=`<div class="head"><span class="eyebrow">Metronomas</span><h1>Tempas</h1><p class="muted">Pradėkite lėtai. Tempą kelkite po 5 bpm tik tada, kai 3 kartus iš eilės grojate švariai.</p></div>
@@ -672,19 +688,115 @@ function trCfg(){if(!S.tr)S.tr={strings:[6,5],notes:"natural",maxFret:12,len:20}
 function trCells(){if(!S.trCells)S.trCells={};return S.trCells;}
 function trHist(){if(!S.trHist)S.trHist=[];return S.trHist;}
 function noteFromFreq(f){const x=12*Math.log2(f/440)+69;const r=Math.round(x);return {midi:r,pc:((r%12)+12)%12,name:NOTES[((r%12)+12)%12],oct:Math.floor(r/12)-1,cents:Math.round((x-r)*100)};}
-function detectPitch(buf,sr){
-  const N=buf.length;let rms=0;for(let i=0;i<N;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/N);if(rms<0.012)return -1;
-  const minLag=Math.floor(sr/1100),maxLag=Math.min(N>>1,Math.floor(sr/65));
-  const n=new Float32Array(maxLag+2);
-  for(let lag=0;lag<=maxLag+1;lag++){let r=0,m=0;for(let j=0;j<N-lag;j++){const a=buf[j],b=buf[j+lag];r+=a*b;m+=a*a+b*b;}n[lag]=m>0?2*r/m:0;}
-  let d=minLag;while(d<maxLag&&n[d]>0)d++;
-  let best=-1;for(let i=d;i<=maxLag;i++)if(n[i]>best)best=n[i];
-  if(best<0.6)return -1;
-  let pos=-1;for(let i=Math.max(d,1);i<=maxLag;i++){if(n[i]>n[i-1]&&n[i]>=n[i+1]&&n[i]>=0.9*best){pos=i;break;}}
-  if(pos<1)return -1;
-  const x1=n[pos-1],x2=n[pos],x3=n[pos+1];const a=(x1+x3-2*x2)/2,b=(x3-x1)/2;const T0=a?pos-b/(2*a):pos;
-  const f=sr/T0;return (f>60&&f<1200)?f:-1;
-}
+/* ---------- natos aukščio nustatymas ----------
+   McLeod NSDF (normalizuota autokoreliacija), skaičiuojama per FFT: ~5 kartus greičiau nei tiesiogiai.
+   Pastovaus garsumo slenksčio nebėra, todėl natas girdi ir tylus mikrofonas (pvz. iPhone be automatinio stiprinimo);
+   nuo triukšmo saugo periodiškumo (aiškumo) slenkstis ir tai, kad kadras turi būti aiškiai garsesnis už foną.
+   Pastovus foninis tonas (ventiliatorius, šaldytuvas) išmokstamas tylos tarpuose ir atimamas iš spektro,
+   kad nebūtų palaikytas nata.
+   Diapazonas 60–2200 Hz: gitara D2–E6 (ir 24 skersinė), akordeono dešinė iki A6. */
+const PF={min:60,max:2200,abs:0.0003,cmin:0.6};
+const PFFT={};
+function pfPlan(n){let p=PFFT[n];if(p)return p;const rev=new Uint32Array(n),lg=Math.round(Math.log2(n));for(let i=0;i<n;i++){let r=0,x=i;for(let b=0;b<lg;b++){r=(r<<1)|(x&1);x>>=1;}rev[i]=r;}
+  const co=new Float64Array(n>>1),si=new Float64Array(n>>1);for(let i=0;i<n>>1;i++){co[i]=Math.cos(2*Math.PI*i/n);si[i]=Math.sin(2*Math.PI*i/n);}
+  return PFFT[n]={rev,co,si,re:new Float64Array(n),im:new Float64Array(n)};}
+function pfFft(re,im,n,inv){const p=pfPlan(n),rev=p.rev,co=p.co,si=p.si;
+  for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let s=2;s<=n;s<<=1){const h=s>>1,st=n/s;for(let i=0;i<n;i+=s)for(let j=0,k=0;j<h;j++,k+=st){const c=co[k],sn=inv?si[k]:-si[k],a=i+j,b=a+h;const tr=re[b]*c-im[b]*sn,ti=re[b]*sn+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}}
+function pfLags(N,sr){return [Math.max(2,Math.floor(sr/PF.max)),Math.min(N-(N>>2),Math.ceil(sr/PF.min))];}
+/* periodiškiausias vėlinimas: pirmas „raktinis“ maksimumas, artimas didžiausiam. Riba priklauso nuo aiškumo:
+   švariame garse imamas tik beveik lygus maksimumas (mažiau oktavos aukštyn klaidų), triukšme – atlaidesnė */
+function pfPick(n,mn,mx,cmin){const ks=[],kv=[];let t=1;while(t<=mx&&n[t]>0)t++;let inL=false,best=-1,bi=-1;
+  for(;t<=mx;t++){if(n[t]>0){if(!inL){inL=true;best=-1;bi=-1;}if(n[t]>best){best=n[t];bi=t;}}else if(inL){inL=false;if(bi>=mn){ks.push(bi);kv.push(best);}}}
+  if(inL&&bi>=mn&&bi<mx){ks.push(bi);kv.push(best);}
+  let top=0;for(const v of kv)if(v>top)top=v;if(!ks.length||top<cmin)return null;
+  const k=1-Math.max(0.03,0.4*(1-top));let i=0;while(kv[i]<k*top)i++;
+  const q=ks[i],x1=n[q-1],x2=n[q],x3=n[q+1],a=(x1+x3-2*x2)/2,b=(x3-x1)/2;return a<0?{T:q-b/(2*a),c:x2-b*b/(4*a)}:{T:q,c:x2};}
+/* foninio triukšmo modelis: lygis (greitai krenta, lėtai kyla) ir spektras, kaupiamas tik tyliais kadrais */
+const PN={nf:0,lt:0,np:null,tx:null,n:0,k:0,fn:0,fnN:0,r0:[],fl:null,tm:null};
+/* pradinis lygis – pirmųjų kadrų po mikrofono įjungimo mediana (tada dar negrojama); visiškai tylūs kadrai
+   pirmąjį ~0,3 s (srautas dar neprasidėjo) praleidžiami, o labai garsi pradžia apribojama, nes tai greičiau grojimas nei fonas */
+function pnReset(){PN.nf=0;PN.lt=0;PN.np=null;PN.tx=null;PN.n=0;PN.k=0;PN.fn=0;PN.fnN=0;PN.r0=[];PN.lh=0;psReset();}
+function pnTrack(buf,sr){const N=buf.length;let m=0,e=0;for(let i=0;i<N;i++)m+=buf[i];m/=N;for(let i=0;i<N;i++){const v=buf[i]-m;e+=v*v;}const r=Math.sqrt(e/N);
+  const now=performance.now(),dt=PN.lt?Math.min(0.5,(now-PN.lt)/1000):0;PN.lt=now;PN.k++;
+  if(!PN.nf){if(r>1e-6||PN.k>20)PN.r0.push(r);if(PN.r0.length<8&&(PN.k<45||!PN.r0.length))return;PN.nf=Math.max(PF.abs,Math.min(0.01,median(PN.r0)));}
+  else if(r<PN.nf)PN.nf+=(r-PN.nf)*0.3;else PN.nf*=1+0.1*dt;
+  if(r>2*PN.nf)PN.lh=now;if(r>1.6*PN.nf||r<PF.abs||(PN.lh&&now-PN.lh<1500))return;
+  const M=2*N,p=pfPlan(M),re=p.re,im=p.im;for(let i=0;i<M;i++){re[i]=i<N?buf[i]-m:0;im[i]=0;}pfFft(re,im,M,false);
+  if(!PN.np||PN.np.length!==M){PN.np=new Float64Array(M);PN.n=0;}const np=PN.np;
+  for(let k=0;k<M;k++){const v=re[k]*re[k]+im[k]*im[k];np[k]=PN.n?np[k]+(v<np[k]?0.3:0.06)*(v-np[k]):v;}
+  if(++PN.n<4||PN.n%2)return;
+  // tonas: dažniai, kurie stipriai iškyla virš aplinkinio triukšmo spektro medianos
+  const H=M>>1,W=16,kmax=Math.min(H-3,Math.ceil(2500*M/sr));if(!PN.tx||PN.tx.length!==M){PN.tx=new Float64Array(M);PN.fl=new Float64Array(H);PN.tm=new Float64Array(2*W+1);}const tx=PN.tx,fl=PN.fl,tm=PN.tm;tx.fill(0);
+  for(let k=3;k<kmax;k+=4){let c=0;for(let j=Math.max(1,k-W);j<=k+W;j++)tm[c++]=np[j];const sv=tm.subarray(0,c).sort();for(let q=k;q<k+4;q++)fl[q]=sv[c>>1];}
+  for(let k=3;k<kmax;k++)if(np[k]>4*fl[k])for(let j=k-2;j<=k+2;j++){tx[j]=np[j];tx[M-j]=np[j];}
+  // ar foninis garsas pats turi aukštį (tik tada jį atimame)
+  for(let k=0;k<M;k++){re[k]=np[k];im[k]=0;}pfFft(re,im,M,true);const [mn,mx]=pfLags(N,sr),n=new Float64Array(mx+2),r0=re[0]/N;
+  for(let t=0;t<=mx+1;t++)n[t]=r0>0?re[t]/(N-t)/r0:0;const pk=pfPick(n,mn,mx,0.5),fn=pk?sr/pk.T:0;
+  // be aiškaus aukščio (pvz. įsimaišė natos uodega) – nieko nekeičiame
+  if(fn){const x=PN.fn?Math.log2(fn/PN.fn):0.5;if(Math.abs(x-Math.round(x))<0.04){PN.fnN=Math.min(12,PN.fnN+1);PN.fn=fn;}else if(PN.fnN>0)PN.fnN--;else{PN.fn=fn;PN.fnN=1;}}}
+function pfNsdf(re,M,buf,m,e,g,mx,cl){const N=buf.length,n=new Float64Array(mx+2);let q=2*e;for(let t=0;t<=mx+1;t++){const d=g*q;n[t]=d>0?(cl?Math.min(1,2*re[t]/M/d):2*re[t]/M/d):0;const a=buf[t]-m,b=buf[N-1-t]-m;q-=a*a+b*b;}return n;}
+/* natos harmonikų (iki 8) galia, palyginti su fono spektru tose pačiose vietose */
+function pfSnr(pv,np,f,sr,M){const bw=f*M/sr;let a=0,b=0;for(let h=1;h<=8;h++){const c=Math.round(h*bw);if(c+2>=M>>1)break;for(let k=c-1;k<=c+1;k++){a+=pv[k];b+=np[k];}}return b>0?a/b:99;}
+/* ankstesnio garso atėmimas: kai nauja nata užgaunama dar skambant ankstesnei, abiejų periodai susilieja ir
+   aukštis „nuplaukia“ tarp jų (pvz. E3 ir G3 duoda F–F#). Užgavimo momentu įsimenamas spektras prieš jį ir,
+   senajai natai gęstant (greitis įvertinamas iš ankstesnių kadrų), jis atimamas iš naujų kadrų */
+const PS={h:[],ref:null,tr:0,d:0,on:0};
+function psReset(){PS.h.length=0;PS.ref=null;PS.on=0;}
+function psStep(t,r,pv,H,sr){const h=PS.h;
+  if(t-PS.on>150&&h.length){let rmin=Infinity,ref=null;for(const o of h){if(t-o.t>=25&&t-o.t<=160&&o.r<rmin)rmin=o.r;if(t-o.t>=50&&(!ref||o.t>ref.t))ref=o;}
+    if(ref&&ref.c>=0.8&&ref.f>0&&r>1.1*ref.r){
+      // nauji dažniai, kurių nebuvo ir kurie nėra senosios natos harmonikos (jos pakartojimas ar plakimas – ne nauja nata)
+      const kx=Math.min(H-1,Math.ceil(5000*(H-1)/sr)),bw=ref.f*2*(H-1)/sr;let a=0,b=0;
+      for(let k=3;k<kx;k++){const v=pv[k];b+=v;const q=k/bw;if(Math.abs(q-Math.round(q))*bw<=2.5)continue;const d=v-2*ref.p[k];if(d>0)a+=d;}
+      const nv=b>0?a/b:0;let on=nv>0.45||(nv>0.25&&r>1.8*rmin&&ref.r<=1.25*rmin),pr=null;
+      if(on)for(const o of h)if(ref.t-o.t>=80&&(!pr||o.t>pr.t))pr=o;
+      // tik jei senoji nata prieš tai laikėsi ar gęso
+      if(on&&pr&&pr.r>=0.9*ref.r){PS.d=Math.min(8,20*Math.log10(pr.r/ref.r)*1000/(ref.t-pr.t));
+        if(!PS.ref||PS.ref.length!==H)PS.ref=new Float64Array(H);PS.ref.set(ref.p);PS.tr=ref.t;PS.on=t;PS.last0f=ref.f;PS.chk=true;}}}
+  let o=h.length>=8?h.shift():null;if(!o||o.p.length!==H)o={p:new Float64Array(H)};o.t=t;o.r=r;o.c=0;o.f=0;o.p.set(pv.subarray(0,H));h.push(o);PS.last=o;
+  return PS.ref&&PS.ref.length===H&&t-PS.on<1500?Math.pow(10,-PS.d*(t-PS.tr)/10000):0;}
+function pfRun(buf,sr,sub,chk){const N=buf.length;let m=0,e=0;for(let i=0;i<N;i++)m+=buf[i];m/=N;for(let i=0;i<N;i++){const v=buf[i]-m;e+=v*v;}
+  const [mn,mx]=pfLags(N,sr),M=2*N,p=pfPlan(M),re=p.re,im=p.im,pv=p.pv||(p.pv=new Float64Array(M));
+  for(let i=0;i<M;i++){re[i]=i<N?buf[i]-m:0;im[i]=0;}pfFft(re,im,M,false);let Pt=0;for(let k=0;k<M;k++){const v=re[k]*re[k]+im[k]*im[k];pv[k]=v;Pt+=v;}
+  const now=performance.now(),tx=sub?PN.tx:null;let pg=psStep(now,Math.sqrt(e/N),pv,N+1,sr),ref=pg?PS.ref:null,pk=null;
+  // analizuojamas spektras: be foninių tonų (×1,5) ir be gęstančio ankstesnio garso
+  for(let pass=ref&&PS.chk?0:1;pass<2;pass++){const rf=pass?ref:null;let Pc=0;
+    for(let k=0;k<M;k++){let w=pv[k];if(tx)w-=1.5*tx[k];if(rf)w-=2*pg*rf[k<=N?k:M-k];if(w<0)w=0;Pc+=w;re[k]=w;im[k]=0;}
+    const g=Pt>0?Pc/Pt:0;if(g<0.1)return null;pfFft(re,im,M,true);pk=pfPick(pfNsdf(re,M,buf,m,e,g,mx,true),mn,mx,PF.cmin);
+    // po užgavimo, kol aukštis dar netikrintas: jei ir be atimties girdima ta pati nata (pakartota ta pati styga), senosios neatimame
+    if(!pass&&pk){PS.chk=false;const x=12*Math.log2(sr/pk.T/PS.last0f);if(Math.abs(x-12*Math.round(x/12))<0.6){PS.ref=null;ref=null;pg=0;break;}}}
+  if(!pk)return null;let T=pk.T;
+  /* stipri foninių tonų atimtis naudojama periodui parinkti (mažiau oktavos klaidų), o tiksli jo vieta imama iš
+     švelnesnės, kuri mažiau iškraipo natos harmonikas šalia foninių tonų */
+  if(tx){let P2=0;for(let k=0;k<M;k++){let w=pv[k]-tx[k];if(ref)w-=2*pg*ref[k<=N?k:M-k];if(w<0)w=0;P2+=w;re[k]=w;im[k]=0;}pfFft(re,im,M,true);const n2=pfNsdf(re,M,buf,m,e,P2/Pt,mx,false),q=Math.round(T);let bi=-1;
+    for(let t=Math.max(2,q-2);t<=Math.min(mx,q+2);t++)if(n2[t]>=n2[t-1]&&n2[t]>=n2[t+1]&&(bi<0||Math.abs(t-T)<Math.abs(bi-T)))bi=t;
+    if(bi>0){const x1=n2[bi-1],x2=n2[bi],x3=n2[bi+1],a=(x1+x3-2*x2)/2,b=(x3-x1)/2;if(a<0)T=bi-b/(2*a);}}
+  const f=sr/T;if(f<PF.min||f>PF.max)return null;return {f,c:pk.c,s:chk?pfSnr(pv,PN.np,f,sr,M):99};}
+/* grąžina dažnį Hz arba -1; detectPitch.c – aiškumas (0–1). Kadras, ne aiškiai garsesnis už foną (iki ~3,5 dB),
+   natą duoda tik tada, kai jos harmonikos stipriai iškyla virš fono spektro (pvz. tyli aukšta nata), o ne pats
+   fonas; tada detectPitch.low=true (derintuvas tokių kadrų nenaudoja – užgęstančios natos aukštis netikslus) */
+function detectPitch(buf,sr){detectPitch.c=0;detectPitch.low=false;let e=0;for(let i=0;i<buf.length;i++)e+=buf[i]*buf[i];const r=Math.sqrt(e/buf.length);if(r<PF.abs)return -1;
+  if(PN.k&&!PN.nf&&PN.k<8)return -1;const low=!!PN.nf&&r<1.5*PN.nf,spec=!!(PN.np&&PN.n>=4&&PN.np.length===2*buf.length);if(low&&!spec)return -1;
+  const d=pfRun(buf,sr,!!(spec&&PN.fn&&PN.fnN>=4&&PN.tx),low);if(!d||(low&&d.s<4))return -1;if(PS.last){PS.last.c=d.c;PS.last.f=d.f;}detectPitch.c=d.c;detectPitch.low=low;return d.f;}
+/* mikrofono tylos lygis (pilno ir žemų dažnių signalo): greitai krenta iki tylos, lėtai kyla (2 %/s).
+   Užgavimų slenksčiai skaičiuojami nuo jo, o ne pastovūs: be automatinio stiprinimo telefonų lygiai skiriasi dešimtimis decibelų */
+const LV={f:0,l:0,tf:0,tl:0,i:{f:[],l:[]},n:{f:0,l:0}};
+/* matuojama kaskart įjungus mikrofoną, o ne imama iš kalibravimo: tylos lygis priklauso nuo dienos triukšmo ir telefono padėties */
+function lvReset(){LV.f=LV.l=0;LV.tf=LV.tl=0;LV.i={f:[],l:[]};LV.n={f:0,l:0};}
+function lvTrack(k,r){const tk=k==="f"?"tf":"tl",now=performance.now(),dt=LV[tk]?Math.min(0.5,(now-LV[tk])/1000):0;LV[tk]=now;
+  /* pradinis lygis – 5 pirmųjų kadrų mediana; nuliai, kol mikrofonas dar neduoda garso, neskaičiuojami (kitaip lygis
+     prasidėtų nuo nulio ir kiltų minutėmis, o ventiliatoriaus įsijungimas pradžioje atrodytų kaip užgavimas) */
+  if(!LV[k]){const a=LV.i[k];if(r>1e-6)a.push(r);if(a.length>=5||++LV.n[k]>=60)LV[k]=Math.max(1e-5,median(a));}else if(r<LV[k])LV[k]+=(r-LV[k])*0.3;else LV[k]*=1+0.02*dt;return LV[k];}
+function thrFull(){return Math.max(0.002,(LV.f||0.003)*4);}
+function thrLow(){return Math.max(0.0015,(LV.l||0.002)*3);}
+/* stabili nata: bent 3 iš paskutinių 5 matavimų – ta pati nata. Oktavos šuoliai (dažniausia aukščio klaida) balsų neskaido:
+   renkama natos klasė, oktava – dažniausia (lygiomis žemesnė). t0 – kada ši nata pirmą kartą išgirsta */
+function stableNote(H){const v=H.filter(Boolean);if(v.length<3)return null;const c={};let pc=-1,n=0;v.forEach(x=>{c[x.pc]=(c[x.pc]||0)+1;if(c[x.pc]>n){n=c[x.pc];pc=x.pc;}});if(n<3)return null;
+  const same=v.filter(x=>x.pc===pc),om={};let m=null,mn=0;same.forEach(x=>{om[x.midi]=(om[x.midi]||0)+1;});for(const k in om)if(om[k]>mn||(om[k]===mn&&+k<m)){mn=om[k];m=+k;}
+  return Object.assign({},same.filter(x=>x.midi===m).pop(),{t0:same[0].t});}
+/* reakcijos laikas iki teisingo garso pradžios (ne iki patvirtinimo): atimamas ~30 ms analizės lango vėlavimas */
+function hitTime(t0,since){return Math.max(0.1,((since||performance.now())-30-t0)/1000);}
 function cellPool(){const c=trCfg();const out=[];c.strings.forEach(s=>{for(let fr=0;fr<=Math.min(c.maxFret,11);fr++){const m=STR_MIDI[s]+fr;const n=NOTES[m%12];if(c.notes==="natural"&&!NATURAL.includes(n))continue;out.push({s,fr,m,n});}});return out;}
 function poolNotes(){return [...new Set(cellPool().map(x=>x.n))].sort((a,b)=>NOTES.indexOf(a)-NOTES.indexOf(b));}
 function pickCell(prev){
@@ -710,12 +822,17 @@ async function micOn0(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("Ši naršyklė neleidžia naudoti mikrofono.");return false;}
   try{if(navigator.audioSession)navigator.audioSession.type="play-and-record";}catch(e){}
   const a=ac();
-  try{P.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}
+  /* be balso apdorojimo: aidų, triukšmo slopinimas ir automatinis stiprinimas iškraipo natų garsą ir jų nuslopimą */
+  try{P.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1,voiceIsolation:false}});}
   catch(e){toast("Mikrofonas neleistas. Leiskite jį naršyklės nustatymuose.");return false;}
-  try{if(!a)throw 0;P.src=a.createMediaStreamSource(P.stream);P.an=a.createAnalyser();P.an.fftSize=2048;P.src.connect(P.an);P.buf=new Float32Array(P.an.fftSize);}
+  micRaw(P.stream);
+  /* 55 Hz aukštų dažnių filtras nuima telefono judinimo, vėjo ir tinklo ūžesį, o žemiausios gitaros natos (D2 73 Hz) lieka */
+  try{if(!a)throw 0;P.src=a.createMediaStreamSource(P.stream);P.hp=a.createBiquadFilter();P.hp.type="highpass";P.hp.frequency.value=55;P.hp.Q.value=0.707;P.an=a.createAnalyser();P.an.fftSize=2048;P.src.connect(P.hp);P.hp.connect(P.an);P.buf=new Float32Array(P.an.fftSize);}
   catch(e){try{P.stream.getTracks().forEach(t=>t.stop());}catch(_){}P.stream=null;toast("Nepavyko prijungti mikrofono. Atjunkite Bluetooth ausines ir bandykite dar kartą.");return false;}
-  P.on=true;P.hist=[];wakeOn();loop();return true;
+  P.on=true;P.hist=[];pnReset();lvReset();wakeOn();loop();return true;
 }
+/* kai kurios naršyklės pirmą kartą nepaiso prašymo išjungti balso apdorojimą: patikriname ir paprašome dar kartą */
+function micRaw(st){try{const tr=st.getAudioTracks()[0],g=tr&&tr.getSettings?tr.getSettings():{};P.micSet=g;if(g.autoGainControl||g.noiseSuppression||g.echoCancellation)tr.applyConstraints({echoCancellation:false,noiseSuppression:false,autoGainControl:false}).catch(()=>{});}catch(e){}}
 function micOff(){P.on=false;cancelAnimationFrame(P.raf);clearInterval(P.tickIv);try{P.stream&&P.stream.getTracks().forEach(t=>t.stop());}catch(e){}try{P.src&&P.src.disconnect();}catch(e){}P.stream=null;try{if(navigator.audioSession)navigator.audioSession.type="playback";}catch(e){}wakeOff();}
 
 async function startRound(fix){
@@ -724,9 +841,9 @@ async function startRound(fix){
   P.prevMidi=null;P.round={items:[],cur:null,len:trCfg().len,started:Date.now(),fixPool:fix?weakCells():null};nextItem();renderEar();
   clearInterval(P.tickIv);P.tickIv=setInterval(paintClock,100);
 }
-function nextItem(){const R=P.round;const prev=R.cur?R.cur.cell:null;R.cur={cell:pickCell(prev),t0:performance.now(),wrong:false,hint:false};P.okSince=0;P.badSince=0;P.needOnset=true;paintRound();}
+function nextItem(){const R=P.round;const prev=R.cur?R.cur.cell:null;R.cur={cell:pickCell(prev),t0:performance.now(),wrong:false,hint:false};P.okSince=0;P.okT0=0;P.badSince=0;P.needOnset=true;paintRound();}
 function finishItem(ok,skipped){
-  const R=P.round;const it=R.cur;const t=(performance.now()-it.t0)/1000;
+  const R=P.round;const it=R.cur;const t=ok&&!skipped&&P.okT0>=it.t0?hitTime(it.t0,P.okT0):(performance.now()-it.t0)/1000;
   if(ok&&P.lastSt)P.prevMidi=P.lastSt.midi;
   const rec={n:it.cell.n,s:it.cell.s,fr:it.cell.fr,t:+t.toFixed(2),first:ok&&!it.wrong,skip:!!skipped};R.items.push(rec);
   const k=it.cell.s+":"+it.cell.fr;const st=trCells();const r=st[k]||{n:0,sum:0,err:0};
@@ -750,15 +867,18 @@ function stopRound(){if(P.round&&P.round.items.length>0){endRound();}else{P.roun
 
 let frameFlip=false;
 function loop(){
-  if(!P.on)return;P.raf=requestAnimationFrame(loop);if(CAL.active){calFrame();return;}if(AK.active){akFrame();return;}if(RM.active){if(P.anLow)rhythmFrame();return;}if(SQ.active){sqFrame();return;}if(CH2.active){chordFrame();return;}frameFlip=!frameFlip;if(frameFlip)return;
+  if(!P.on)return;P.raf=requestAnimationFrame(loop);
+  P.an.getFloatTimeDomainData(P.buf);{let r=0;const b=P.buf;for(let i=0;i<b.length;i+=4)r+=b[i]*b[i];lvTrack("f",Math.sqrt(4*r/b.length));}
+  if(!RM.active&&!CH2.active&&!(AK.active&&AK.mode==="bel")&&!(CAL.active&&CAL.step!=="string"))pnTrack(P.buf,AC.sampleRate);
+  if(CAL.active){calFrame();return;}if(AK.active){akFrame();return;}if(RM.active){if(P.anLow)rhythmFrame();return;}if(SQ.active){sqFrame();return;}if(CH2.active){chordFrame();return;}frameFlip=!frameFlip;if(frameFlip)return;
   P.an.getFloatTimeDomainData(P.buf);const f=performance.now()<(P.muteUntil||0)?-1:detectPitch(P.buf,AC.sampleRate);
   {let r=0;const b=P.buf;for(let i=0;i<b.length;i+=2)r+=b[i]*b[i];r=Math.sqrt(2*r/b.length);P.rfl=P.rfl||[];const fl=P.rfl.length?Math.min(...P.rfl):r;P.rfl.push(r);if(P.rfl.length>6)P.rfl.shift();
-   // naujas užgavimas: garsas staiga išauga virš ankstesnio lygio
-   if(P.needOnset&&r>0.012&&r>fl*1.8){P.needOnset=false;P.hist=[];}}
-  P.hist.push(f<0?null:noteFromFreq(f));if(P.hist.length>5)P.hist.shift();
-  const vals=P.hist.filter(Boolean);let st=null;
-  if(vals.length>=3){const cnt={};vals.forEach(v=>cnt[v.midi]=(cnt[v.midi]||0)+1);const top=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];if(cnt[top]>=3)st=vals.filter(v=>v.midi==top).pop();}
-  if(TUN.on){tunFrame(f);return;}
+   // naujas užgavimas: garsas staiga išauga virš ankstesnio lygio (1,8 karto) ir yra bent dvigubai garsesnis už foną;
+   // aukštesnė riba neišgirsdavo tylios natos triukšme, kai ji tokia pati kaip ankstesnė (pvz. E2, po to E3)
+   if(P.needOnset&&r>Math.max(0.002,(LV.f||0.003)*2)&&r>fl*1.8){P.needOnset=false;P.hist=[];}}
+  P.hist.push(f<0?null:Object.assign(noteFromFreq(f),{t:performance.now()}));if(P.hist.length>5)P.hist.shift();
+  const st=stableNote(P.hist);
+  if(TUN.on){tunFrame(detectPitch.low?-1:f);return;}
   if(SC.active){scStable(st);return;}
   if(!P.round){earStable(st);return;}
   const R=P.round;const heard=document.getElementById("trHeard");
@@ -768,7 +888,7 @@ function loop(){
   // kol nėra naujo užgavimo arba girdime ankstesnę natą, klaidos neskaičiuojame
   const stale=P.needOnset||(P.prevMidi!=null&&st.midi%12===P.prevMidi%12&&now-R.cur.t0<2500);
   const ringing=P.needOnset&&P.prevMidi!=null&&st.midi%12===P.prevMidi%12;
-  if(!ringing&&accepts(R.cur.cell,st.midi)){P.badSince=0;if(heard)heard.className="heard good";if(!P.okSince)P.okSince=now;else if(now-P.okSince>200)finishItem(true,false);}
+  if(!ringing&&accepts(R.cur.cell,st.midi)){P.badSince=0;if(heard)heard.className="heard good";if(!P.okSince){P.okSince=now;P.okT0=st.t0;}else if(now-P.okSince>200)finishItem(true,false);}
   else if(stale){P.okSince=0;P.badSince=0;if(heard){heard.className="heard";heard.textContent="Girdžiu: "+st.name+st.oct+" (ankstesnė nata, užgaukite naują)";}}
   else{P.okSince=0;if(heard)heard.className="heard bad";if(!P.badSince)P.badSince=now;else if(now-P.badSince>350&&!R.cur.wrong){R.cur.wrong=true;beep(false);paintRound();}}
 }
@@ -1032,7 +1152,7 @@ function earStable(st){
   if(!st){E.okSince=0;E.badSince=0;if(heard){heard.textContent="Klausau…";heard.className="heard";}return;}
   const exact=st.midi===q.note||(q.note<52&&st.midi===q.note+12);const octOk=ss.level<2&&st.midi%12===q.note%12;
   if(exact||octOk){E.badSince=0;if(heard){heard.textContent="Girdžiu: "+st.name+st.oct;heard.className="heard good";}
-    if(!E.okSince)E.okSince=now;else if(now-E.okSince>200){E.answered=true;const t=(now-E.mmT0)/1000;const ok=!q.hinted;ss.i++;if(ok)ss.ok++;ss.times.push(t);record("match",NOTES[q.note%12],ok);beep(true);const fb=document.getElementById("eFb");
+    if(!E.okSince){E.okSince=now;E.okT0=st.t0;}else if(now-E.okSince>200){E.answered=true;const t=E.okT0>=E.mmT0?hitTime(E.mmT0,E.okT0):(now-E.mmT0)/1000;const ok=!q.hinted;ss.i++;if(ok)ss.ok++;ss.times.push(t);record("match",NOTES[q.note%12],ok);beep(true);const fb=document.getElementById("eFb");
       if(fb){fb.className="efb good";fb.innerHTML=(ok?`Teisingai: <b>${q.ans}</b> per ${t.toFixed(1)} s.`:`Radote <b>${q.ans}</b> su užuomina. Kitą kartą pabandykite be jos.`)+(exact?"":`<br><span class="muted">Ta pati nata, tik kita oktava. Ji taip pat yra: ${posText(q.note)}.</span>`);}
       paintProg();setTimeout(()=>{if(E.q===q&&E.sess===ss)nextQ(true);},exact?1100:2200);}}
   else{E.okSince=0;if(!E.badSince)E.badSince=now;
@@ -1237,8 +1357,8 @@ function chordFrame(){
   P.an.getFloatTimeDomainData(P.buf);let rms=0;for(let i=0;i<P.buf.length;i++)rms+=P.buf[i]*P.buf[i];rms=Math.sqrt(rms/P.buf.length);
   const now=performance.now();const fl=CH2.floor;fl.push(rms);if(fl.length>8)fl.shift();const floor=Math.min(...fl);
   /* tas pats užgavimo aptikimas kaip akordų ritme: pastebi braukimą ir tada, kai ankstesnis akordas dar skamba */
-  const on=P.anOn?onScan(CH2,1.3,Math.max(0.01,((S.cal&&S.cal.noiseLow)||0)*3),0.28,!CH2.pendingAt):null;
-  if(!CH2.pendingAt&&now-CH2.lastOn>280&&(on!=null||rms>Math.max(0.015,((S.cal&&S.cal.noise)||0)*3)&&rms>floor*2.5)){CH2.lastOn=now;CH2.pendingAt=now+300;CH2.pk=rms;}
+  const on=P.anOn?onScan(CH2,1.3,thrLow(),0.28,!CH2.pendingAt):null;
+  if(!CH2.pendingAt&&now-CH2.lastOn>280&&(on!=null||rms>thrFull()*1.25&&rms>floor*2.5)){CH2.lastOn=now;CH2.pendingAt=now+300;CH2.pk=rms;}
   if(CH2.pendingAt&&rms>CH2.pk)CH2.pk=rms;
   if(CH2.pendingAt&&now>=CH2.pendingAt){CH2.pendingAt=0;CH2.peaks=CH2.peaks||[];if(isGhost(CH2.peaks,CH2.pk,0.3))return;CH2.peaks.push(CH2.pk);if(CH2.peaks.length>12)CH2.peaks.shift();CH2.heardN=(CH2.heardN||0)+1;const ch=chroma();if(ch)onStrum(ch);else{CH2.hint="Girdžiu braukimą, bet akordo neatpažinau. Padėkite telefoną arčiau gitaros.";paintChg();}}
 }
@@ -1344,7 +1464,7 @@ function onScan(st,ratio,minA,refr,detect){
   const end=Math.round(a.currentTime*sr),beg=end-ON_N,c=P.ocs;c[0]=0;for(let i=0;i<ON_N;i++)c[i+1]=c[i]+P.obuf[i]*P.obuf[i];
   const E=st.oE,b0=Math.ceil((beg+ON_W)/ON_B),b1=Math.floor(end/ON_B);
   for(let b=b0;b<=b1;b++)if(E[b]==null){const hi=b*ON_B-beg;E[b]=Math.sqrt(Math.max(0,c[hi]-c[hi-ON_W])/ON_W);}
-  for(const k in E)if(+k<b0-ON_BACK-4)delete E[k];
+  for(const k in E)if(+k<b0-ON_BACK-4)delete E[k];if(E[b1]!=null)lvTrack("l",E[b1]);
   if(!detect)return null;
   let found=null;
   for(let b=Math.max(st.oLast+1,b0-ON_BACK);b<=b1;b++){st.oLast=b;
@@ -1359,7 +1479,7 @@ function rhythmFrame(){
   const a=AC;P.anLow.getFloatTimeDomainData(P.lbuf);let rms=0;for(let i=0;i<512;i++)rms+=P.lbuf[i]*P.lbuf[i];rms=Math.sqrt(rms/512);
   const fl=RM.floor;fl.push(rms);if(fl.length>6)fl.shift();const floor=Math.min(...fl);const t=a.currentTime;
   if(P.anHi&&t<RM.start)rmHearClick(t);
-  const on=onScan(RM,1.3,Math.max(0.01,((S.cal&&S.cal.noiseLow)||0)*3),0.18,!RM.pend);
+  const on=onScan(RM,1.3,thrLow(),0.18,!RM.pend);
   if(RM.pend){const p=RM.pend;if(rms>p.peak){p.peak=rms;p.peakT=t;}if(t>=p.t0+0.3){RM.pend=null;finishStrum(p);}return;}
   if(on!=null){RM.lastOn=t;RM.pend={t:on,t0:t,peak:rms,peakT:t};}
 }
@@ -1512,12 +1632,12 @@ function calLatFrame(){const L=CAL.lst;const t=AC.currentTime;if(!L||!P.anHi)ret
 function calStop(){CAL.tok=(CAL.tok||0)+1;busOff(CAL);CAL.active=false;CAL.step=null;CAL.target=null;micOff();P.an2=null;P.anLow=null;P.anOn=null;P.anHi=null;}
 function calFrame(){
   if(CAL.step==="lat"){calLatFrame();return;}
-  if(!P.anLow)return;const now=performance.now();const low=lowRms();
+  if(!P.anLow)return;const now=performance.now();const low=lowRms();lvTrack("l",low);
   if(CAL.step==="noise"){CAL.noiseAcc.push([fullRms(),low]);if(now-CAL.t0>2500){const f=CAL.noiseAcc.map(x=>x[0]).sort((a,b)=>a-b),l=CAL.noiseAcc.map(x=>x[1]).sort((a,b)=>a-b);const c=calData();c.noise=f[Math.floor(f.length*0.9)];c.noiseLow=l[Math.floor(l.length*0.9)];save();
     const loud=c.noise>0.02;calStop();CAL.msg=loud?"Aplinkoje gana triukšminga. Matavimai veiks, bet tyliau bus tiksliau.":"Tyla užfiksuota.";renderCal();}return;}
   const fl=CAL.floor;fl.push(low);if(fl.length>6)fl.shift();const floor=Math.min(...fl);
   if(CAL.pend){const p=CAL.pend;if(low>p.peak){p.peak=low;p.peakT=now;}const isS=CAL.step==="string";if(isS&&now>=p.t+150){P.an.getFloatTimeDomainData(P.buf);const ff=detectPitch(P.buf,AC.sampleRate);if(ff>0)(p.fs=p.fs||[]).push(ff);if(!p.ch){p.ch=chroma();p.br=brightness();}}if(now>=p.t+(isS?750:300)){CAL.pend=null;calStrum(p);}return;}
-  const thr=Math.max(0.01,(calData().noiseLow||0)*3);
+  const thr=Math.max(0.0015,(calData().noiseLow||LV.l||0.002)*3);
   if(low>thr&&low>floor*2&&now-CAL.lastOn>350){CAL.lastOn=now;CAL.pend={t:now,peak:low,peakT:now};}
 }
 function calStrum(p){
@@ -1944,7 +2064,7 @@ function sqSched(){
 }
 function hearClk(st,t,bd,kmin,kmax){if(kmin==null){kmin=-4;kmax=-1;}
   const b=P.hbuf;P.anHi.getFloatTimeDomainData(b);let mx=0;for(let i=0;i<b.length;i++){const v=Math.abs(b[i]);if(v>mx)mx=v;}
-  if(mx<0.004||t-st.lastClk<0.3)return;let idx=0;while(idx<b.length&&Math.abs(b[idx])<0.3*mx)idx++;
+  if(mx<Math.max(0.002,(LV.f||0.003)*3)||t-st.lastClk<0.3)return;let idx=0;while(idx<b.length&&Math.abs(b[idx])<0.3*mx)idx++;
   const arr=t-(b.length-idx)/AC.sampleRate-(AC.baseLatency||0);
   const k=Math.round((arr-0.15-st.start)/bd);const lat=arr-(st.start+k*bd);
   if(k<kmin||k>kmax||lat<0||lat>0.6)return;st.lastClk=t;st.clk.push(lat);
@@ -1965,7 +2085,7 @@ function sqFrame(){
   latFinish(SQ);
   P.anLow.getFloatTimeDomainData(P.lbuf);let rms=0;for(let i=0;i<512;i++)rms+=P.lbuf[i]*P.lbuf[i];rms=Math.sqrt(rms/512);
   const fl=SQ.floor;fl.push(rms);if(fl.length>6)fl.shift();const floor=Math.min(...fl);const sd=sqSlot();
-  const on=onScan(SQ,1.5,Math.max(0.006,((S.cal&&S.cal.noiseLow)||0)*3),Math.min(0.15,sd*0.45),!SQ.pend);
+  const on=onScan(SQ,1.5,thrLow(),Math.min(0.15,sd*0.45),!SQ.pend);
   if(SQ.pend){const p=SQ.pend;if(rms>p.peak)p.peak=rms;P.an.getFloatTimeDomainData(P.buf);const f=detectPitch(P.buf,a.sampleRate);if(f>0&&t>p.t+0.03)p.det.push(Math.round(12*Math.log2(f/440)+69));
     if(t>=p.t+Math.min(0.2,sd*0.7)){SQ.pend=null;sqNote(p);}return;}
   if(on!=null){SQ.lastOn=t;SQ.pend={t:on,det:[],peak:rms};}
@@ -2638,7 +2758,7 @@ async function akStart(mode,view,bpm){releaseMic();if(E.sess)endSess();if(!(awai
 function akRms(){const b=P.buf;let r=0;for(let i=0;i<b.length;i+=2)r+=b[i]*b[i];return Math.sqrt(2*r/b.length);}
 function akFrame(){P.an.getFloatTimeDomainData(P.buf);const now=performance.now();
   if(AK.mode==="bel"){const r=akRms();const db=20*Math.log10(Math.max(r,1e-5));
-    if(!AK.started){if(r>0.02){AK.started=true;AK.t0=now;}else{akLive("Pradėkite groti: matavimas prasidės, kai išgirsiu garsą.");return;}}
+    if(!AK.started){if(r>Math.max(0.004,(LV.f||0.003)*6)){AK.started=true;AK.t0=now;}else{akLive("Pradėkite groti: matavimas prasidės, kai išgirsiu garsą.");return;}}
     const t=(now-AK.t0)/1000;AK.frames.push({t,db});const seg=Math.floor(t/(AK.beats*60/AK.bpm));
     if(t>=AK.dur){akBelEnd();return;}
     const left=Math.ceil(AK.beats-((t%(AK.beats*60/AK.bpm))/(60/AK.bpm)));
@@ -2646,15 +2766,15 @@ function akFrame(){P.an.getFloatTimeDomainData(P.buf);const now=performance.now(
     if(AK.frames.length%6===0)akDrawLive();return;}
   /* natos */
   const R=AK.round;if(!R||!R.cur)return;frameFlip=!frameFlip;if(frameFlip)return;
-  const f=performance.now()<(P.muteUntil||0)?-1:detectPitch(P.buf,AC.sampleRate);AK.hist.push(f<0?null:noteFromFreq(f));if(AK.hist.length>5)AK.hist.shift();
-  const vals=AK.hist.filter(Boolean);let st=null;if(vals.length>=3){const cnt={};vals.forEach(v=>cnt[v.pc]=(cnt[v.pc]||0)+1);const top=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];if(cnt[top]>=3)st=vals.filter(v=>v.pc==top).pop();}
+  const f=performance.now()<(P.muteUntil||0)?-1:detectPitch(P.buf,AC.sampleRate);AK.hist.push(f<0?null:Object.assign(noteFromFreq(f),{t:performance.now()}));if(AK.hist.length>5)AK.hist.shift();
+  const st=stableNote(AK.hist);
   const heard=document.querySelector(".ak-heard");if(heard)heard.textContent=st?"Girdžiu: "+PCNAME[st.pc]:"Klausau…";
   if(!st){AK.okSince=0;AK.badSince=0;if(heard)heard.className="heard ak-heard";return;}
-  const it=R.cur;if(st.pc===it.pc){if(heard)heard.className="heard ak-heard good";if(!AK.okSince)AK.okSince=now;else if(now-AK.okSince>150)akDone();return;}
+  const it=R.cur;if(st.pc===it.pc){if(heard)heard.className="heard ak-heard good";if(!AK.okSince){AK.okSince=now;AK.okT0=st.t0;}else if(now-AK.okSince>150)akDone();return;}
   AK.okSince=0;if(st.pc===AK.lastPc&&now-it.t0<2500)return;if(heard)heard.className="heard ak-heard bad";
   if(!AK.badSince)AK.badSince=now;else if(now-AK.badSince>350&&!it.wrong){it.wrong=true;beep(false);akPaint();}}
-function akNext(){const R=AK.round;const pool=R.pool.filter(n=>!R.cur||accPc(n)!==R.cur.pc);const n=rnd(pool);R.cur={n,pc:accPc(n),t0:performance.now(),wrong:false};AK.okSince=0;AK.badSince=0;AK.hist=[];akPaint();}
-function akDone(){const R=AK.round;const it=R.cur;const t=(performance.now()-it.t0)/1000;R.items.push({n:it.n,t,wrong:it.wrong});AK.lastPc=it.pc;beep(true);
+function akNext(){const R=AK.round;const pool=R.pool.filter(n=>!R.cur||accPc(n)!==R.cur.pc);const n=rnd(pool);R.cur={n,pc:accPc(n),t0:performance.now(),wrong:false};AK.okSince=0;AK.okT0=0;AK.badSince=0;AK.hist=[];akPaint();}
+function akDone(){const R=AK.round;const it=R.cur;const t=AK.okT0>=it.t0?hitTime(it.t0,AK.okT0):(performance.now()-it.t0)/1000;R.items.push({n:it.n,t,wrong:it.wrong});AK.lastPc=it.pc;beep(true);
   if(R.items.length>=R.len){const avg=R.items.reduce((a,x)=>a+x.t,0)/R.items.length;const err=R.items.filter(x=>x.wrong).length;const A=A_();if(!A.knHist)A.knHist=[];
     A.knHist.push({d:todayStr(),ph:A.phase,avg:+avg.toFixed(2),err});if(A.knHist.length>200)A.knHist.splice(0,A.knHist.length-200);AK.res={kind:"kn",avg,err,items:R.items};AK.round=null;save();akStop();accAuto();return;}
   akNext();}
@@ -2665,7 +2785,7 @@ function akBelEnd(){const F=AK.frames;AK.active=false;if(AK.metroOwn){AK.metroOw
   const dt=sm.length>1?(sm[sm.length-1].t-sm[0].t)/(sm.length-1):0.016;
   const gapFr=sm.filter(x=>x.db<med-15);const gap=gapFr.length*dt;
   const snd=sm.filter(x=>x.db>=med-15).map(x=>x.db);const mean=snd.reduce((a,b)=>a+b,0)/Math.max(1,snd.length);const sd=Math.sqrt(snd.reduce((a,b)=>a+(b-mean)*(b-mean),0)/Math.max(1,snd.length));
-  let score=10-Math.max(0,sd-1.5)*1.5-Math.max(0,gap-0.3)*4;if(med<-50)score=0;score=Math.max(0,Math.min(10,Math.round(score*10)/10));
+  let score=10-Math.max(0,sd-1.5)*1.5-Math.max(0,gap-0.3)*4;if(med<20*Math.log10(Math.max(LV.f||0.003,1e-5))+10)score=0;score=Math.max(0,Math.min(10,Math.round(score*10)/10));
   const A=A_();if(!A.belHist)A.belHist=[];const lv=A.belLv||0;A.belHist.push({d:todayStr(),ph:A.phase,lv,score,sd:+sd.toFixed(1),gap:+gap.toFixed(2)});if(A.belHist.length>200)A.belHist.splice(0,A.belHist.length-200);
   // automatinis sunkumas: 2 kartai iš eilės ≥ 8 – ilgesnis judesys, 2 kartai < 5 – trumpesnis
   const L=A.belHist.filter(x=>x.lv===lv).slice(-2);let msg="";
@@ -2797,7 +2917,7 @@ function bkFile(file){const r=new FileReader();r.onload=()=>{try{const d=JSON.pa
 try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 function renderAll(){accNav();renderToday();renderGoals();renderTheory();renderMetro();if(!P.round)renderEar();renderEarTrain();renderCal();}
 function render(){renderAll();}
-const APP_V="2026-12-11c";
+const APP_V="2026-12-11d";
 async function checkUpdate(manual){try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const t=await r.text();const m=t.match(/const APP_V="([^"]+)"/);
   if(manual){if(!m)throw 0;if(m[1]===APP_V){toast("Jau naujausia versija ("+APP_V+").");return;}toast("Rasta nauja versija "+m[1]+".");}
   if(m&&m[1]!==APP_V&&!document.getElementById("updBar")){const d=document.createElement("div");d.id="updBar";d.className="note";d.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between";
